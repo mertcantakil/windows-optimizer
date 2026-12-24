@@ -1,0 +1,88 @@
+﻿# Gerçek ayarlara dokunmaz: geçici bir kayıt defteri anahtarı, geçici bir güç planı kopyası ve geçici bir yedek klasörü kullanır.
+param([string]$SnapshotDir)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\src\App.ps1') -NoShow
+
+$failures = 0
+function Assert($Name, $Condition) {
+    if ($Condition) { Write-Output "GEÇTİ  $Name" } else { $script:failures++; Write-Output "KALDI  $Name" }
+}
+function Click($Button) { $Button.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+function Save-Snapshot($Name) {
+    if (-not $SnapshotDir) { return }
+    $window.UpdateLayout()
+    $window.Dispatcher.Invoke([action] {}, 'ApplicationIdle')
+    $root = $window.Content
+    $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$root.ActualWidth), ([int]$root.ActualHeight), 96, 96, ([Windows.Media.PixelFormats]::Pbgra32)
+    $back = New-Object Windows.Media.DrawingVisual
+    $dc = $back.RenderOpen(); $dc.DrawRectangle($window.Background, $null, (New-Object Windows.Rect 0, 0, $window.ActualWidth, $window.ActualHeight)); $dc.Close()
+    $bmp.Render($back); $bmp.Render($root)
+    $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+    $file = [IO.File]::Create((Join-Path $SnapshotDir "$Name.png")); $enc.Save($file); $file.Close()
+}
+
+$testKey = 'HKCU\Software\CS2FaceitOptimizerTest'
+$script:BackupDir = Join-Path $env:TEMP ('cs2opt-test-' + [guid]::NewGuid())
+$planBefore = Get-ActiveScheme
+$tempPlan = $null
+
+try {
+    $window.WindowStartupLocation = 'Manual'; $window.Left = -5000; $window.Top = 0; $window.ShowInTaskbar = $false; $window.ShowActivated = $false
+    $window.Show()
+
+    # Gerçek ayarlar: yalnızca okuma ve önizleme
+    foreach ($s in $settings) { Assert "Okunuyor: $($s.Id)" ((Test-Setting $s) -is [bool]) }
+    Show-Page 'Settings'; Save-Snapshot 'ayarlar'
+    Click $ui.RecommendedButton
+    Click $ui.PreviewButton
+    if (@($settings | Where-Object { $selected[$_.Id] }).Count) { Assert 'Önizleme açılıyor' ($ui.Overlay.Visibility -eq 'Visible') }
+    Save-Snapshot 'onizleme'
+    Click $ui.CancelButton
+    Assert 'Vazgeçince yedek veya değişiklik yok' (-not (Test-Path (Get-BackupPath)) -and (Get-ActiveScheme) -eq $planBefore)
+    foreach ($p in 'Faceit', 'System', 'Tips') {
+        $ui["Nav$p"].IsChecked = $true   # sayfayı menüden açar
+        $error1 = @($ui.PageContent.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] -and $_.Text -like 'Bu sayfa*' })
+        Assert "Sayfa yükleniyor: $p" ($ui.PageContent.Children.Count -gt 2 -and -not $error1)
+        Save-Snapshot $p.ToLower()
+    }
+
+    $ui.NavSettings.IsChecked = $true
+
+    # Sahte ayarlar: arayüz üzerinden uygula ve geri al
+    $k = Open-RegKey $testKey -Write
+    $k.SetValue('Var', 1, 'DWord'); $k.SetValue('Metin', '%TEMP%\x', 'ExpandString'); $k.Close()
+    $settings = @(@{ Id = 'test'; Title = 'Test'; Info = 'Test'; Recommended = $true; Targets = @(
+        (New-RegTarget $testKey 'Var' 0), (New-RegTarget $testKey 'Yok' 0), (New-RegTarget $testKey 'Metin' 'yeni' 'String')) })
+    $selected.Clear()
+    Click $ui.RecommendedButton; Click $ui.PreviewButton; Click $ui.ConfirmButton
+    Assert 'Uygulandı' (Test-Setting $settings[0])
+    Assert 'Yedek yazıldı' ((Read-Backup).Contains('test'))
+    Invoke-Setting $settings[0]
+    Assert 'İkinci uygulama ilk yedeği bozmuyor' (@((Read-Backup)['test'] | Where-Object { $_.Name -eq 'Var' })[0].Value -eq 1)
+    Click $ui.UndoAllButton; Click $ui.ConfirmButton
+    $var = Read-Target $settings[0].Targets[0]; $yok = Read-Target $settings[0].Targets[1]; $metin = Read-Target $settings[0].Targets[2]
+    Assert 'Var olan değer geri geldi' ($var.Value -eq 1 -and $var.Type -eq 'DWord')
+    Assert 'Olmayan değer silindi' (-not $yok.Existed)
+    Assert 'Değer türü korundu' ($metin.Value -eq '%TEMP%\x' -and $metin.Type -eq 'ExpandString')
+    Assert 'Yedek temizlendi' ((Read-Backup).Count -eq 0)
+
+    # Güç ayarı: etkin olmayan geçici bir plan üzerinde
+    $out = Invoke-PowerCfg '/duplicatescheme', '381b4222-f694-41f0-9685-ff5bb260df2e'
+    if ($out -match '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') { $tempPlan = $Matches[0].ToLower() }
+    Assert 'Geçici plan etkin değil' ($tempPlan -and $tempPlan -ne $planBefore)
+    $usb = @{ Id = 'usb'; Title = 'USB'; Targets = @(@{ Kind = 'PowerIndex'; Scheme = $tempPlan; Sub = $UsbSubgroup; Setting = $UsbSuspend; Value = 0 }) }
+    $old = (Read-Target $usb.Targets[0]).Value
+    Invoke-Setting $usb
+    Assert "USB ayarı yazıldı (önce $old)" ((Read-Target $usb.Targets[0]).Value -eq 0)
+    Undo-Setting $usb
+    Assert 'USB ayarı geri geldi' ((Read-Target $usb.Targets[0]).Value -eq $old)
+} finally {
+    $window.Close()
+    if ($tempPlan -and $tempPlan -ne $planBefore) { [void](Invoke-PowerCfg '/delete', $tempPlan) }
+    [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree('Software\CS2FaceitOptimizerTest', $false)
+    if (Test-Path -LiteralPath $BackupDir) { Remove-Item -LiteralPath $BackupDir -Recurse }
+}
+Assert 'Etkin güç planı değişmedi' ((Get-ActiveScheme) -eq $planBefore)
+if ($failures) { Write-Output "$failures test kaldı."; exit 1 } else { Write-Output 'Tüm testler geçti.' }
