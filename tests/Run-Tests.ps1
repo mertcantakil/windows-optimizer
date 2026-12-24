@@ -41,22 +41,42 @@ try {
     Save-Snapshot 'onizleme'
     Click $ui.CancelButton
     Assert 'Vazgeçince yedek veya değişiklik yok' (-not (Test-Path (Get-BackupPath)) -and (Get-ActiveScheme) -eq $planBefore)
-    foreach ($p in 'Faceit', 'System', 'Tips') {
+    Assert 'Kimlikler benzersiz' (@($settings.Id | Group-Object | Where-Object Count -gt 1).Count -eq 0)
+    Assert 'Her ayarın grubu ve hedefi var' (-not ($settings | Where-Object { -not $_.Group -or -not $_.Targets -or -not $_.Info }))
+    Assert 'HKLM ve ilke yazan ayarlar yönetici istiyor' (-not ($settings | Where-Object { -not $_.Admin -and ($_.Targets | Where-Object { $_.Path -like 'HKLM*' -or $_.Path -like '*\Policies\*' }) }))
+    foreach ($p in 'Apps', 'Install', 'Faceit', 'System', 'Tips') {
         $ui["Nav$p"].IsChecked = $true   # sayfayı menüden açar
         $error1 = @($ui.PageContent.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] -and $_.Text -like 'Bu sayfa*' })
         Assert "Sayfa yükleniyor: $p" ($ui.PageContent.Children.Count -gt 2 -and -not $error1)
         $cards = @($ui.PageContent.Children | Where-Object { $_ -is [Windows.Controls.Border] -and $_.Child -is [Windows.Controls.StackPanel] -and $_.Child.Children[0] -is [Windows.Controls.TextBlock] })
         if ($p -eq 'Tips') { Assert 'CS2 önerileri tam metin gösteriyor' ($cards.Count -eq 6 -and -not ($cards | Where-Object { $_.Child.Children[0].Text.Length -lt 5 -or $_.Child.Children[1].Text.Length -lt 30 })) }
-        Save-Snapshot $p.ToLower()
+        Save-Snapshot $p.ToLowerInvariant()
     }
 
+    $ui.NavSettings.IsChecked = $true
+
+    # Kaldırma: paket komutları sahtedir, hiçbir uygulama silinmez
+    & {
+        $store = @{ 'Microsoft.Copilot' = 'Copilot_test'; 'Microsoft.Todos' = 'Todos_test' }
+        function Get-AppxPackage($Name) { foreach ($n in @($store.Keys)) { if (-not $Name -or $Name -eq $n) { [pscustomobject]@{ Name = $n; PackageFullName = $n; PackageFamilyName = $store[$n] } } } }
+        function Remove-AppxPackage { param($Package, $ErrorAction) $store.Remove($Package) }
+        $ui.NavApps.IsChecked = $true
+        Assert 'Yalnızca kurulu uygulamalar listeleniyor' ($apps.Count -eq 2)
+        Click $ui.RecommendedButton; Click $ui.PreviewButton
+        Assert 'Onaydan önce kaldırılmıyor' ($store.Count -eq 2)
+        Click $ui.ConfirmButton
+        Assert 'Yalnızca seçilen kaldırıldı' ($store.Count -eq 1 -and $store.ContainsKey('Microsoft.Todos'))
+        Assert 'Kaldırılan kaydedildi' (@(Get-RemovedApps).Count -eq 1 -and @(Get-RemovedApps)[0].Family -eq 'Copilot_test')
+    }
+    $install = Get-InstallCommand @(@{ Id = 'Valve.Steam' }, @{ Id = '7zip.7zip' })
+    Assert 'Kurulum komutu doğru' ($install -like 'winget install --id Valve.Steam --exact --source winget & winget install --id 7zip.7zip *')
     $ui.NavSettings.IsChecked = $true
 
     # Sahte ayarlar: arayüz üzerinden uygula ve geri al
     $k = Open-RegKey $testKey -Write
     $k.SetValue('Var', 1, 'DWord'); $k.SetValue('Metin', '%TEMP%\x', 'ExpandString'); $k.Close()
-    $settings = @(@{ Id = 'test'; Title = 'Test'; Info = 'Test'; Recommended = $true; Targets = @(
-        (New-RegTarget $testKey 'Var' 0), (New-RegTarget $testKey 'Yok' 0), (New-RegTarget $testKey 'Metin' 'yeni' 'String')) })
+    $settings = @(@{ Id = 'test'; Title = 'Test'; Info = 'Test'; Group = 'Test'; Recommended = $true; Targets = @(
+        (New-RegTarget $testKey 'Var' 0), (New-RegTarget $testKey 'Yok' 0), (New-RegTarget $testKey 'Metin' 'yeni' 'String'), (New-RegTarget "$testKey\a\b" '' '' 'String')) })
     $selected.Clear()
     Click $ui.RecommendedButton; Click $ui.PreviewButton; Click $ui.ConfirmButton
     Assert 'Uygulandı' (Test-Setting $settings[0])
@@ -68,6 +88,7 @@ try {
     Assert 'Var olan değer geri geldi' ($var.Value -eq 1 -and $var.Type -eq 'DWord')
     Assert 'Olmayan değer silindi' (-not $yok.Existed)
     Assert 'Değer türü korundu' ($metin.Value -eq '%TEMP%\x' -and $metin.Type -eq 'ExpandString')
+    Assert 'Oluşturulan boş anahtarlar silindi' (-not (Open-RegKey "$testKey\a") -and (Open-RegKey $testKey))
     Assert 'Yedek temizlendi' ((Read-Backup).Count -eq 0)
 
     # Güç algılama: okuma işlevleri sahte değerlerle değiştirilir, sistem değişmez
@@ -91,7 +112,7 @@ try {
 
     # Güç ayarı: etkin olmayan geçici bir plan üzerinde
     $out = Invoke-PowerCfg '/duplicatescheme', '381b4222-f694-41f0-9685-ff5bb260df2e'
-    if ($out -match '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') { $tempPlan = $Matches[0].ToLower() }
+    if ($out -match '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') { $tempPlan = $Matches[0].ToLowerInvariant() }
     Assert 'Geçici plan etkin değil' ($tempPlan -and $tempPlan -ne $planBefore)
     $usb = @{ Id = 'usb'; Title = 'USB'; Targets = @(@{ Kind = 'PowerIndex'; Scheme = $tempPlan; Sub = $UsbSubgroup; Setting = $UsbSuspend; Value = 0 }) }
     $old = (Read-Target $usb.Targets[0]).Value

@@ -10,68 +10,6 @@ $script:CpuMinimum      = '893dee8e-2bef-41e0-89c6-b55d0929964c'
 $script:UsbSubgroup     = '2a737441-1930-4402-8d77-b2bebba308a3'
 $script:UsbSuspend      = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
 
-function New-RegTarget($Path, $Name, $Value, $Type = 'DWord', $DefaultIsOptimal = $false) {
-    @{ Kind = 'Reg'; Path = $Path; Name = $Name; Value = $Value; Type = $Type; DefaultIsOptimal = $DefaultIsOptimal }
-}
-
-function Get-OptimizerSettings {
-    $cdm = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-    @(
-        @{
-            Id = 'power-plan'; Title = 'Yüksek performanslı güç ayarı'; Recommended = $true
-            Info = 'İşlemcinin oyun sırasında hız düşürmesini azaltır. Windows ayarlarında güç modu "En iyi performans" ise bu zaten ayarlıdır. Dizüstünde pil daha çabuk biter.'
-            Targets = @(@{ Kind = 'Plan'; Value = $script:HighPerformance })
-        }
-        @{
-            Id = 'usb-suspend'; Title = 'USB uyku modunu kapat'; Recommended = $true
-            Info = 'Fare, klavye ve kulaklığın bağlı olduğu USB bağlantı noktalarının uykuya geçmesini engeller. Etkin güç planına uygulanır.'
-            Targets = @(@{ Kind = 'PowerIndex'; Sub = $script:UsbSubgroup; Setting = $script:UsbSuspend; Value = 0 })
-        }
-        @{
-            Id = 'game-dvr'; Title = 'Game Bar kayıt özelliğini kapat'; Recommended = $true
-            Info = 'Xbox Game Bar''ın ekran kaydını tümüyle kapatır. O an kayıt yapmıyorsan etkisi çok küçüktür. Game Bar ile klip alıyorsan bunu seçme. NVIDIA ve OBS kayıtları etkilenmez.'
-            Targets = @(
-                (New-RegTarget 'HKCU\System\GameConfigStore' 'GameDVR_Enabled' 0)
-                (New-RegTarget 'HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0)
-            )
-        }
-        @{
-            Id = 'game-mode'; Title = 'Oyun Modu açık'; Recommended = $true
-            Info = 'Oyun sırasında Windows Update sürücü kurulumlarını ve yeniden başlatma bildirimlerini erteler.'
-            Targets = @((New-RegTarget 'HKCU\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 1 'DWord' $true))
-        }
-        @{
-            Id = 'mouse-accel'; Title = 'Fare ivmesini kapat'; Recommended = $true; After = 'Mouse'
-            Info = '"İşaretçi hassasiyetini artır" seçeneğini kapatır. CS2 fareyi zaten doğrudan okur; fark masaüstünde ve diğer oyunlarda hissedilir.'
-            Targets = @(
-                (New-RegTarget 'HKCU\Control Panel\Mouse' 'MouseSpeed' '0' 'String')
-                (New-RegTarget 'HKCU\Control Panel\Mouse' 'MouseThreshold1' '0' 'String')
-                (New-RegTarget 'HKCU\Control Panel\Mouse' 'MouseThreshold2' '0' 'String')
-            )
-        }
-        @{
-            Id = 'suggestions'; Title = 'Windows önerilerini kapat'; Recommended = $true
-            Info = 'Başlat menüsü önerilerini, ipucu bildirimlerini ve önerilen uygulamaların sessizce kurulmasını kapatır. FPS artırmaz.'
-            Targets = @(
-                (New-RegTarget $cdm 'SilentInstalledAppsEnabled' 0)
-                (New-RegTarget $cdm 'SystemPaneSuggestionsEnabled' 0)
-                (New-RegTarget $cdm 'SoftLandingEnabled' 0)
-                (New-RegTarget $cdm 'SubscribedContent-338389Enabled' 0)
-            )
-        }
-        @{
-            Id = 'transparency'; Title = 'Saydamlık efektlerini kapat'; Recommended = $false
-            Info = 'Görev çubuğu ve menülerdeki saydamlığı kapatır. Kazancı çok küçüktür; daha çok zayıf ekran kartlarında işe yarar.'
-            Targets = @((New-RegTarget 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0))
-        }
-        @{
-            Id = 'hags'; Title = 'Donanım hızlandırmalı GPU zamanlaması'; Recommended = $false; Admin = $true; Reboot = $true
-            Info = 'Sonucu sisteme göre değişir. Açıp CS2''de kare sürelerini karşılaştır; takılma olursa geri al. Ekran kartı desteklemiyorsa etkisi olmaz.'
-            Targets = @((New-RegTarget 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 'DWord' (Get-HagsEnabled)))
-        }
-    )
-}
-
 # --- Kayıt defteri ---------------------------------------------------------
 
 function Open-RegKey($Path, [switch]$Write) {
@@ -82,6 +20,31 @@ function Open-RegKey($Path, [switch]$Write) {
         default { throw "Desteklenmeyen kayıt defteri yolu: $Path" }
     }
     if ($Write) { $root.CreateSubKey($sub) } else { $root.OpenSubKey($sub) }
+}
+
+# Yolun var olmayan ilk anahtarını döndürür; geri alırken bizim oluşturduğumuz boş anahtarları silmek için.
+function Get-MissingKey($Path) {
+    $parts = $Path -split '\\'
+    for ($i = 1; $i -lt $parts.Count; $i++) {
+        $current = $parts[0..$i] -join '\'
+        $key = Open-RegKey $current
+        if (-not $key) { return $current }
+        $key.Close()
+    }
+}
+
+function Remove-EmptyKeys($Path, $Top) {
+    while ($Path.Length -ge $Top.Length) {
+        $key = Open-RegKey $Path
+        if ($key) {
+            $empty = $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0
+            $key.Close()
+            if (-not $empty) { return }
+            $parent = Open-RegKey (Split-Path $Path) -Write
+            try { $parent.DeleteSubKey((Split-Path $Path -Leaf), $false) } finally { $parent.Close() }
+        }
+        $Path = Split-Path $Path
+    }
 }
 
 # --- powercfg --------------------------------------------------------------
@@ -158,8 +121,9 @@ public static class OptimizerGpu {
 function Read-Target($Target) {
     switch ($Target.Kind) {
         'Reg' {
-            $r = [ordered]@{ Kind = 'Reg'; Path = $Target.Path; Name = $Target.Name; Existed = $false; Value = $null; Type = $null }
+            $r = [ordered]@{ Kind = 'Reg'; Path = $Target.Path; Name = $Target.Name; Existed = $false; Value = $null; Type = $null; MissingFrom = $null }
             $key = Open-RegKey $Target.Path
+            if (-not $key) { $r.MissingFrom = Get-MissingKey $Target.Path }
             if ($key) {
                 try {
                     if ($key.GetValueNames() -contains $Target.Name) {
@@ -202,6 +166,7 @@ function Restore-Target($State) {
             $key.Close()
             $key = Open-RegKey $State.Path -Write
             try { $key.DeleteValue($State.Name, $false) } finally { $key.Close() }
+            if ($State.MissingFrom) { Remove-EmptyKeys $State.Path $State.MissingFrom }
         }
     } else {
         Write-Target $State
@@ -221,7 +186,7 @@ function Test-Target($Target) {
 
 function Get-TargetLabel($Target) {
     switch ($Target.Kind) {
-        'Reg' { $Target.Name }
+        'Reg' { if ($Target.Name) { $Target.Name } else { '(varsayılan)' } }
         'Plan' { 'Etkin güç planı' }
         'PowerIndex' { 'USB seçmeli askıya alma' }
     }
@@ -238,6 +203,7 @@ function Format-TargetValue($Target, $Value, $Existed = $true) {
         if ($names[$Value]) { return $names[$Value] } else { return "Özel plan ($Value)" }
     }
     if ($Target.Kind -eq 'PowerIndex') { if ([int]$Value -eq 0) { return 'Kapalı' } else { return 'Açık' } }
+    if ([string]$Value -eq '') { return '(boş)' }
     [string]$Value
 }
 
@@ -342,8 +308,38 @@ function Test-Administrator {
 }
 
 function New-SafetyRestorePoint {
+    Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop   # Format sonrası genellikle kapalıdır
     Checkpoint-Computer -Description 'CS2 FACEIT Optimizer' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningVariable warn -WarningAction SilentlyContinue
     if ($warn) { throw 'Windows yeni nokta oluşturmadı; son 24 saat içinde zaten bir nokta oluşturulmuş olabilir.' }
+}
+
+# --- Uygulama kaldırma ve program kurma ------------------------------------
+
+function Get-RemovedPath { Join-Path $script:BackupDir 'removed-apps.json' }
+
+function Get-RemovedApps {
+    $path = Get-RemovedPath
+    if (Test-Path -LiteralPath $path) { @([IO.File]::ReadAllText($path) | ConvertFrom-Json | ForEach-Object { $_ }) }
+}
+
+function Get-InstalledStoreApps {
+    $installed = @{}
+    foreach ($p in Get-AppxPackage) { $installed[$p.Name] = $p }
+    $installed
+}
+
+function Remove-StoreApp($App) {
+    $packages = @(Get-AppxPackage -Name $App.Id)
+    if (-not $packages) { return }
+    $log = @(Get-RemovedApps | Where-Object { $_.Id -ne $App.Id }) + [pscustomobject]@{ Id = $App.Id; Title = $App.Title; Family = $packages[0].PackageFamilyName }
+    [void][IO.Directory]::CreateDirectory($script:BackupDir)
+    [IO.File]::WriteAllText((Get-RemovedPath), (ConvertTo-Json @($log)))
+    foreach ($p in $packages) { Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop }
+    if (Get-AppxPackage -Name $App.Id) { throw 'Windows uygulamayı kaldırmadı.' }
+}
+
+function Get-InstallCommand($Programs) {
+    (@($Programs | ForEach-Object { "winget install --id $($_.Id) --exact --source winget" }) + 'echo.' + 'echo Bitti. Bu pencereyi kapatabilirsin.') -join ' & '
 }
 
 # --- Salt okunur kontroller ------------------------------------------------
