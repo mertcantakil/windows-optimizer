@@ -1,4 +1,4 @@
-# Fresh Windows Setup
+# Windows Optimizer
 
 A small Windows app for setting up a PC after a clean install. It applies useful settings, removes apps you do not use and installs the programs you choose. The interface is available in English and Turkish.
 

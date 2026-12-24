@@ -344,7 +344,7 @@ function Test-Administrator {
 
 function New-SafetyRestorePoint {
     Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop   # Usually off on a fresh install
-    Checkpoint-Computer -Description 'Fresh Windows Setup' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningVariable warn -WarningAction SilentlyContinue
+    Checkpoint-Computer -Description 'Windows Optimizer' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningVariable warn -WarningAction SilentlyContinue
     if ($warn) { throw (T 'Windows did not create a new point; one may already have been created in the last 24 hours.' 'Windows yeni nokta oluşturmadı; son 24 saat içinde zaten bir nokta oluşturulmuş olabilir.') }
 }
 

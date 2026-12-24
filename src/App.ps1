@@ -13,14 +13,14 @@ $Lang = Read-Language
 
 $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if ($UserSid -and $UserSid -ne $currentSid) {
-    [void][Windows.MessageBox]::Show((T 'Administrator rights were granted with a different user account. The app is closing because settings would be written to the wrong account. Open it normally to use the settings that do not need administrator rights.' 'Yönetici izni başka bir kullanıcı hesabıyla verildi. Ayarlar yanlış hesaba yazılacağı için uygulama kapanıyor. Uygulamayı normal şekilde açarak yönetici gerektirmeyen ayarları kullanabilirsin.'), 'Fresh Windows Setup')
+    [void][Windows.MessageBox]::Show((T 'Administrator rights were granted with a different user account. The app is closing because settings would be written to the wrong account. Open it normally to use the settings that do not need administrator rights.' 'Yönetici izni başka bir kullanıcı hesabıyla verildi. Ayarlar yanlış hesaba yazılacağı için uygulama kapanıyor. Uygulamayı normal şekilde açarak yönetici gerektirmeyen ayarları kullanabilirsin.'), 'Windows Optimizer')
     exit 1
 }
 
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Fresh Windows Setup" Width="980" Height="720" MinWidth="820" MinHeight="560"
+        Title="Windows Optimizer" Width="980" Height="720" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="#14171C" Foreground="#E8EAED"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
@@ -85,8 +85,8 @@ if ($UserSid -and $UserSid -ne $currentSid) {
           <Button x:Name="AdminButton"/>
         </StackPanel>
         <StackPanel>
-          <TextBlock Text="Fresh Windows" FontSize="20" FontWeight="Bold" Margin="6,0,0,0"/>
-          <TextBlock Text="Setup" FontSize="20" Foreground="#F0A43A" Margin="6,-4,0,20"/>
+          <TextBlock Text="Windows" FontSize="20" FontWeight="Bold" Margin="6,0,0,0"/>
+          <TextBlock Text="Optimizer" FontSize="20" Foreground="#F0A43A" Margin="6,-4,0,20"/>
           <RadioButton x:Name="NavRecommended" Style="{StaticResource Nav}" IsChecked="True"/>
           <RadioButton x:Name="NavOptional" Style="{StaticResource Nav}"/>
           <RadioButton x:Name="NavAdvanced" Style="{StaticResource Nav}"/>
@@ -427,7 +427,7 @@ function Start-Install($Items) {
         Set-Status (T 'winget was not found. Update "App Installer" in the Microsoft Store and try again.' 'winget bulunamadı. Microsoft Store''dan "Uygulama Yükleyicisi"ni güncelleyip yeniden dene.') $amber
         return
     }
-    Start-Process cmd.exe -ArgumentList "/k title Fresh Windows Setup & $(Get-InstallCommand $Items)"
+    Start-Process cmd.exe -ArgumentList "/k title Windows Optimizer & $(Get-InstallCommand $Items)"
     foreach ($p in $Items) { $selected.Remove($p.Id) }
     Set-Status (T 'The installation started in a separate window. Follow it there.' 'Kurulum ayrı pencerede başladı. Sonucu o pencereden takip et.')
     Show-Page 'Install'
