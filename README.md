@@ -1,145 +1,145 @@
-# CS2 FACEIT Optimizer
+# Fresh Windows Setup
 
-CS2 ve FACEIT oynayanlar için Türkçe arayüzlü Windows ayar aracı. Format sonrası kurulumu hızlandırmak için hazırlandı.
+A small Windows app for setting up a PC after a clean install. It applies useful settings, removes apps you do not use and installs the programs you choose. The interface is available in English and Turkish.
 
-![Ayarlar ekranı](docs/ayarlar.png)
+![Recommended settings](docs/recommended.png)
 
-- Onaylamadan hiçbir şey değişmez. Önce ne yapacağını gösterir.
-- Ayarların eski değerlerini yedekler; tek tek veya topluca geri alır.
-- Kullanmadığın Windows uygulamalarını kaldırır, seçtiğin programları kurar.
-- Windows'un güvenlik korumalarına, CS2 dosyalarına ve FACEIT'e dokunmaz.
-- Arka planda çalışmaz. İnterneti yalnızca **Program kur** sayfasında, sen onaylayınca kullanır.
+- Nothing changes until you confirm. The app shows what it will do first.
+- The previous value of every setting is backed up, so you can undo settings one by one or all at once.
+- Risky settings are on a separate page and explain their effect before you can select them.
+- It does not run in the background. The app itself goes online only when you install programs.
 
-## Kurulum
+## Getting started
 
-Gereken: Windows 10 veya 11. Ek program kurman gerekmez.
+You need Windows 10 or 11. Nothing else has to be installed.
 
-1. Bu sayfada **Code > Download ZIP** ile dosyayı indir.
-2. ZIP'e sağ tıkla, **Tümünü ayıkla** de. ZIP'in içinden çalıştırma.
-3. Ayıklanan klasörde **`Baslat.cmd`** dosyasına çift tıkla.
+1. On this page, choose **Code > Download ZIP**.
+2. Right-click the ZIP and choose **Extract All**. Do not run it from inside the ZIP.
+3. In the extracted folder, double-click **`Start.cmd`**.
 
-Windows, internetten indirilen dosyalar için uyarı gösterebilir. Kodun tamamı bu depoda açık; çalıştırmadan önce inceleyebilirsin.
+Windows may show a warning because the files came from the internet. All of the code is in this repository, so you can read it before you run it.
 
-Kaldırmak için önce uygulamada **Tümünü geri al** de, sonra klasörü sil. Klasörü önce silersen ayarlar değişmiş olarak kalır.
+Switch between **TR** and **EN** at the bottom left. The app remembers your choice.
 
-## Format sonrası sıra
+## After a clean install
 
-1. Windows Update'i bitir ve bilgisayarı yeniden başlat.
-2. Anakart ve ekran kartı sürücülerini üreticinin sitesinden kur. Bağlantılar **Program kur** sayfasında.
-3. `Baslat.cmd` dosyasını aç ve sol alttan **Yönetici olarak aç** de.
-4. **Ayarlar:** geri yükleme noktası kutusunu işaretle, **Önerilenleri seç > Önizle > Uygula**.
-5. **Uygulama kaldır:** Copilot gibi istemediklerini seçip kaldır.
-6. **FACEIT kontrolü:** "Kontrol et" yazan bir şey varsa önce onu düzelt.
-7. **Program kur:** Steam, FACEIT ve diğerlerini seçip kur.
-8. Bilgisayarı yeniden başlat.
+1. Finish Windows Update and restart.
+2. Install the graphics and motherboard drivers from the manufacturer's site. There are links on the **Install programs** page.
+3. Open `Start.cmd` and choose **Open as administrator**.
+4. **Recommended:** tick the restore point box, then choose **Select all > Preview > Apply**.
+5. **Optional:** choose what suits you.
+6. **Remove apps** and **Install programs:** choose what you want to remove and add.
+7. Restart the PC.
 
-## Ayarlar
+You can skip the **Advanced** page. Most people do not need anything on it.
 
-### Performans
+## Settings
 
-| Ayar | Ne yapar | Durum |
+### Recommended
+
+| Setting | What it does | Administrator |
 |---|---|---|
-| Yüksek performanslı güç ayarı | İşlemcinin oyun sırasında hız düşürmesini azaltır. Windows ayarlarında güç modu "En iyi performans" ise bu zaten ayarlıdır. Dizüstünde pil daha çabuk biter. | Önerilen |
-| USB uyku modunu kapat | Fare, klavye ve kulaklığın bağlı olduğu USB bağlantı noktalarının uykuya geçmesini engeller. Etkin güç planına uygulanır. | Önerilen |
-| Oyun Modu açık | Oyun sırasında Windows Update sürücü kurulumlarını ve yeniden başlatma bildirimlerini erteler. | Önerilen |
-| Game Bar kayıt özelliğini kapat | Xbox Game Bar'ın ekran kaydını tümüyle kapatır. O an kayıt yapmıyorsan etkisi çok küçüktür. Game Bar ile klip alıyorsan bunu seçme. NVIDIA ve OBS kayıtları etkilenmez. | Önerilen |
-| Fare ivmesini kapat | "İşaretçi hassasiyetini artır" seçeneğini kapatır. CS2 fareyi zaten doğrudan okur; fark masaüstünde ve diğer oyunlarda hissedilir. | Önerilen |
-| Yapışkan Tuşlar kısayolunu kapat | Oyunda Shift'e beş kez basınca çıkan pencereyi engeller. Yapışkan Tuşlar özelliğini kullanıyorsan seçme. | Önerilen |
-| Donanım hızlandırmalı GPU zamanlaması | Sonucu sisteme göre değişir. Açıp CS2'de kare sürelerini karşılaştır; takılma olursa geri al. Ekran kartı desteklemiyorsa etkisi olmaz. | İsteğe bağlı, yönetici |
-| Mağaza uygulamaları arka planda çalışmasın | Yalnızca Microsoft Store uygulamalarını etkiler; Discord ve Steam etkilenmez. Bu uygulamaların bildirimleri gecikebilir veya gelmeyebilir. | İsteğe bağlı, yönetici |
-| Hızlı Başlatma'yı kapat | Bilgisayarın her kapanışta tam kapanmasını sağlar; açılış biraz uzar. Kapatıp açınca geçmeyen sürücü sorunlarında işe yarar. | İsteğe bağlı, yönetici |
+| High performance power setting | Keeps the processor from slowing down under load. Already set if the Windows power mode is "Best performance". Laptops run out of battery sooner. | No |
+| Turn off USB sleep | Stops USB ports used by your mouse, keyboard and headset from going to sleep. Applies to the active power plan. | No |
+| Game Mode on | Holds back driver installs and restart notices from Windows Update while you play. | No |
+| Turn off mouse acceleration | Turns off "Enhance pointer precision", so the pointer always moves the same distance as your hand. | No |
+| Turn off the Sticky Keys shortcut | Stops the window that appears when you press Shift five times. Skip this if you use Sticky Keys. | No |
+| Turn off Windows Recall | Blocks the feature that takes and stores screenshots on supported PCs. The Copilot app can be removed on the Remove apps page. | Yes |
+| Turn off the Edge sidebar and background activity | Removes the Edge sidebar and stops Edge from preloading or staying open in the background. Edge itself stays installed. | Yes |
+| Turn off Windows suggestions | Turns off suggestions in Start and Settings, tip notifications and silent installs of promoted apps. | No |
+| Turn off the advertising ID | Turns off the ID apps use to show you targeted ads, along with personalized offers. | No |
+| Limit diagnostic data | Windows sends only required diagnostic data. Home and Pro editions cannot turn it off completely. | Yes |
+| Turn off activity history | Stops Windows from recording which apps and documents you open. | Yes |
+| Turn off web results in Start | Start search shows only apps and files on your PC, without Bing results. | Yes |
+| Turn off widgets | Turns off the weather and news panel and its background parts. | Yes |
+| Turn off promotions in Start | Turns off app promotions and tips in the Recommended section of Start. | No |
+| "End task" on the taskbar | Lets you close a frozen app by right-clicking it on the taskbar. | No |
+| Show file extensions | Makes fake files such as "photo.jpg.exe" easier to spot. | No |
+| Do not share updates with other PCs | Stops Windows from uploading downloaded updates to other PCs. Updates still arrive as usual. | Yes |
 
-### Gizlilik ve yapay zekâ
+### Optional
 
-| Ayar | Ne yapar | Durum |
+| Setting | What it does | Administrator |
 |---|---|---|
-| Windows Recall'ı kapat | Destekleyen bilgisayarlarda ekran görüntüsü alıp saklayan Recall özelliğini engeller. Copilot uygulamasını Uygulama kaldır sayfasından silebilirsin. | Önerilen, yönetici |
-| Edge Copilot çubuğunu ve arka planını kapat | Edge'in kenar çubuğunu, Windows ile önceden açılmasını ve kapattıktan sonra arka planda kalmasını engeller. Edge'i kaldırmaz. | Önerilen, yönetici |
-| Windows önerilerini kapat | Başlat menüsü ve Ayarlar'daki önerileri, ipucu bildirimlerini ve önerilen uygulamaların sessizce kurulmasını kapatır. | Önerilen |
-| Reklam kimliğini kapat | Uygulamaların sana özel reklam göstermek için kullandığı kimliği ve kişiselleştirilmiş önerileri kapatır. | Önerilen |
-| Tanılama verilerini en aza indir | Windows'un yalnızca zorunlu tanılama verilerini göndermesini sağlar. Home ve Pro sürümlerinde tamamen kapatılamaz. | Önerilen, yönetici |
-| Etkinlik geçmişini kapat | Açtığın uygulama ve belgelerin etkinlik geçmişine kaydedilmesini durdurur. | Önerilen, yönetici |
+| Turn off Game Bar recording | Turns off Xbox Game Bar screen recording. Skip this if you use it for clips. NVIDIA and OBS recording are not affected. | No |
+| Hardware-accelerated GPU scheduling | Results differ from PC to PC. Undo it if you see stutter. Has no effect if the graphics card does not support it. | Yes |
+| Keep Store apps from running in the background | Only affects Microsoft Store apps. Their notifications may be late or missing. | Yes |
+| Turn off Fast Startup | Makes the PC shut down fully every time; starting takes a little longer. Helps when driver problems survive a shutdown. | Yes |
+| Hide the Task View button | Only removes the button; Windows + Tab still works. | No |
+| Hide search on the taskbar | You can still search by pressing the Windows key and typing. | No |
+| Align the taskbar to the left | Puts the Start button on the left, as in Windows 10. Windows 11 only. | No |
+| Open File Explorer to This PC | File Explorer opens with your drives instead of the Home page. | No |
+| Classic right-click menu | Shows every option in Windows 11 without choosing "Show more options" first. | No |
+| Dark theme | Switches Windows and supported apps to dark colors. | No |
+| Turn off transparency effects | Removes transparency from the taskbar and menus. The gain is very small and mostly helps weak graphics hardware. | No |
+| Keep Windows Update from installing drivers | Prevents Windows from replacing your drivers. Make sure every driver is installed before you choose this. | Yes |
+| Turn off Ethernet power saving | Can prevent short dropouts on some network cards. Not needed if your connection is stable; it does not lower ping. | Yes |
 
-### Başlat ve görev çubuğu
+### Advanced
 
-| Ayar | Ne yapar | Durum |
+Each of these opens a warning first and can be selected only after you accept it. All of them need administrator rights.
+
+| Setting | What it does | How it can affect your PC |
 |---|---|---|
-| Başlat menüsünde web aramasını kapat | Başlat'ta arama yapınca Bing sonuçları yerine yalnızca bilgisayarındaki uygulama ve dosyalar çıkar. | Önerilen, yönetici |
-| Widget'ları kapat | Hava durumu ve haber panelini kapatır, arka planda çalışan parçalarını durdurur. | Önerilen, yönetici |
-| Başlat menüsü tavsiyelerini kapat | Başlat menüsünün "Önerilen" bölümündeki uygulama tavsiyelerini ve ipuçlarını kapatır. | Önerilen |
-| Sağ tıkla "Görevi sonlandır" | Donan bir oyunu veya uygulamayı görev çubuğundan sağ tıklayıp kapatabilirsin. | Önerilen |
-| Görev Görünümü düğmesini gizle | Yalnızca düğmeyi kaldırır; Windows + Tab kısayolu çalışmaya devam eder. | İsteğe bağlı |
-| Görev çubuğundaki aramayı gizle | Windows tuşuna basıp yazarak arama yapmaya devam edebilirsin. | İsteğe bağlı |
-| Görev çubuğunu sola hizala | Başlat düğmesini Windows 10'daki gibi sola alır. Yalnızca Windows 11'de etkilidir. | İsteğe bağlı |
+| Turn off Memory integrity | Can raise performance on some PCs, mostly with older processors. | Windows no longer isolates the checks that keep malicious drivers out of the system core. Malware that gets in can take full control and is harder to detect. Some games with anti-cheat may refuse to start. |
+| Turn off virtualization-based security | Turns off the isolated area that Windows uses for its security features. The gain depends on the PC. | Memory integrity and the protection of stored sign-in data stop working with it. Malware can reach passwords and the system core more easily. Some games with anti-cheat may refuse to start. If it is locked in the firmware, this has no effect. |
+| Turn off Spectre and Meltdown protection | Can speed up disk-heavy work on old processors. Newer processors gain little or nothing. | Programs, and possibly web pages, may be able to read data from other programs, including passwords. Do not use this on a PC with banking, work or other important accounts. |
+| Turn off administrator prompts (UAC) | Programs that need administrator rights start without asking you. | Any program you run, including malware, can take full control of the PC without a prompt. You lose the last warning before a harmful change. |
+| Turn off SmartScreen for apps and files | Removes the "Windows protected your PC" warning for unknown downloads. | Windows no longer warns you about unknown or known-harmful programs from the internet. Opening a fake installer by mistake becomes much easier. |
+| Turn off automatic Windows updates | Windows installs updates only when you check for them in Settings. | Security fixes no longer arrive on their own, and known holes stay open until you update by hand. Defender updates may also fall behind. |
+| Turn off OneDrive | Stops OneDrive from running and syncing. Does not uninstall it or delete files. | Your files are no longer backed up to the cloud. Files that exist only online cannot be opened until you undo this. |
+| Turn off search indexing | Stops the background service that indexes your files. | Searching in Start, File Explorer and Outlook becomes slow or incomplete. Start may miss some apps and settings. |
+| Turn off SysMain (Superfetch) | Stops the service that preloads apps you use often. Can help if it keeps an old hard disk busy. | Apps may open more slowly. Memory compression can also stop working, which makes PCs with little memory stutter. |
+| Turn off printing | Stops the print service. Only for PCs that never print. | Printers disappear and you cannot print from any app. "Print to PDF" stops working too. |
 
-### Masaüstü ve Dosya Gezgini
+![Warning for an advanced setting](docs/warning.png)
 
-| Ayar | Ne yapar | Durum |
-|---|---|---|
-| Dosya uzantılarını göster | "resim.jpg.exe" gibi sahte dosyaları fark etmeni kolaylaştırır. | Önerilen |
-| Dosya Gezgini "Bu bilgisayar" ile açılsın | Dosya Gezgini, Giriş sayfası yerine disklerin listesiyle açılır. | İsteğe bağlı |
-| Klasik sağ tık menüsü | Windows 11'de "Diğer seçenekleri göster" demeden tüm seçenekleri gösterir. | İsteğe bağlı |
-| Koyu tema | Windows'u ve destekleyen uygulamaları koyu renge geçirir. | İsteğe bağlı |
-| Saydamlık efektlerini kapat | Görev çubuğu ve menülerdeki saydamlığı kapatır. Kazancı çok küçüktür; daha çok zayıf ekran kartlarında işe yarar. | İsteğe bağlı |
+Do not expect a big jump in speed. Most of these settings are about a clean, quiet and predictable Windows.
 
-### Güncelleme ve ağ
+Some settings are saved as Windows policies. Settings may then say that some options are managed by your organization. That message goes away when you undo them.
 
-| Ayar | Ne yapar | Durum |
-|---|---|---|
-| Güncellemeleri başkalarıyla paylaşma | Windows'un indirdiği güncellemeleri internetteki başka bilgisayarlara göndermesini engeller. Güncellemeler normal gelmeye devam eder. | Önerilen, yönetici |
-| Windows Update sürücü kurmasın | Ekran kartı sürücünün üzerine eskisinin kurulmasını önler. Format sonrası bunu seçmeden önce tüm sürücülerinin kurulu olduğundan emin ol. | İsteğe bağlı, yönetici |
-| Ethernet enerji tasarrufunu kapat | Bazı ağ kartlarında görülen kısa kopmaları önleyebilir. Bağlantın sorunsuzsa gerekmez; ping düşürmez. | İsteğe bağlı, yönetici |
+## Remove apps
 
-"Yönetici" yazan bazı ayarlar Windows ilkesi olarak kaydedilir. Bu yüzden Ayarlar'da "Bazı ayarlar kuruluşunuz tarafından yönetiliyor" yazısı görünebilir; geri alınca kaybolur.
+- **Recommended:** Copilot, Bing Search, News, Solitaire, Microsoft 365 (promo app), Feedback Hub, Dev Home, LinkedIn
+- **Optional:** Clipchamp, Power Automate, Weather, Microsoft To Do, Outlook (new), Microsoft Teams, Phone Link, Quick Assist, Get Help, Maps, Sticky Notes, Sound Recorder
 
-Büyük bir FPS artışı bekleme. Bu ayarlar daha çok temiz ve kararlı bir kurulum içindir.
+Only apps that are on your PC are listed. They are removed from your account only, and their data is deleted. **Undo all** does not bring them back; use **Open in Store** at the bottom of the page to reinstall them.
 
-## Uygulama kaldır
+## Install programs
 
-- **Önerilenler:** Copilot, Bing Arama, Haberler, Solitaire, Microsoft 365 (tanıtım uygulaması), Geri Bildirim Merkezi, Dev Home, LinkedIn
-- **Kullanmıyorsan:** Clipchamp, Power Automate, Hava Durumu, Microsoft To Do, Outlook (yeni), Microsoft Teams, Telefon Bağlantısı, Hızlı Yardım, Yardım Al, Haritalar, Yapışkan Notlar, Ses Kaydedici
+- **Recommended:** Visual C++ (x64), Visual C++ (x86), 7-Zip
+- **Optional:** Google Chrome, Brave, Firefox, VLC, Spotify, Discord, Telegram, LibreOffice, Notepad++, Visual Studio Code, PowerToys, OBS Studio, Steam, Epic Games, SteelSeries GG, Logitech G HUB
 
-Yalnızca senin hesabından kaldırılır ve uygulamanın verileri silinir. Geri yüklemek için sayfanın altındaki **Mağazada aç** düğmesini kullan. **Tümünü geri al** uygulamaları geri kurmaz.
+Programs are installed in a separate window by `winget`, the Windows package manager. Programs you already have are marked as installed.
 
-## Program kur
+## System
 
-- **Önerilenler:** Visual C++ (x64), Visual C++ (x86), Steam, FACEIT, FACEIT Anti-Cheat, Discord, 7-Zip
-- **İsteğe bağlı:** Google Chrome, Brave, Firefox, Spotify, OBS Studio, VLC, Notepad++, SteelSeries GG, Logitech G HUB, Epic Games
+This page only reads. It shows the processor, graphics card, refresh rate, memory, disk space, Secure Boot, TPM, Memory integrity, Defender and the apps using the most memory.
 
-Programlar Windows'un paket yöneticisi `winget` ile ayrı bir pencerede kurulur. Zaten kurulu olanlar "Kurulu" görünür ve seçilemez.
+## Left out on purpose
 
-## Diğer sayfalar
-
-- **FACEIT kontrolü:** Secure Boot, TPM, VBS, bellek bütünlüğü, IOMMU, Defender ve FACEIT Anti-Cheat durumunu gösterir. Hiçbirini değiştirmez.
-- **Sistem:** Yenileme hızı, Resizable BAR (NVIDIA), bellek, disk ve en çok bellek kullanan uygulamalar.
-- **CS2 önerileri:** Oyunun içinden kendin yapabileceğin ayarlar.
-
-## Bilerek eklenmeyenler
-
-| Ayar | Neden yok |
+| Change | Why |
 |---|---|
-| Defender, güvenlik duvarı, UAC veya SmartScreen'i kapatma | Bilgisayarı korumasız bırakır. |
-| Bellek bütünlüğü, VBS veya Secure Boot'u kapatma | Güvenliği düşürür ve FACEIT'e girişi engelleyebilir. |
-| Toplu servis kapatma | Güncelleme, ağ, Bluetooth veya yazıcı bozulabilir. |
-| Windows güncellemelerini engelleme | Güvenlik yamaları gelmez. |
-| OneDrive'ı kaldırma | Masaüstü ve Belgeler OneDrive'da olabilir; dosyalarına ulaşamayabilirsin. |
-| Edge, WebView, Store veya Xbox bileşenlerini kaldırma | Başka uygulama ve oyunlar bunları kullanır. |
-| Tüm uygulamaları toplu silme | Fotoğraflar, Hesap Makinesi gibi gerekli uygulamalar da gider. |
-| Bellek sıkıştırmayı kapatma | Belleği dolu sistemlerde takılmayı artırabilir. |
-| Zamanlayıcı servisi, çekirdek kapatma, "gerçek zamanlı" öncelik | Kazancı belirsizdir, takılma yapabilir. |
+| Turning off Microsoft Defender | Windows protects it against changes by other programs. Getting around that is what malware does. |
+| Turning off the firewall | It leaves the PC open to the network and does not make it faster. |
+| Removing Edge, WebView, the Store or Xbox components | Other apps and games depend on them. |
+| Removing every built-in app at once | Photos, Calculator and other useful apps would go too. |
+| Turning off services in bulk | Updates, network, Bluetooth or sound can break in ways that are hard to trace. |
 
-## Yedek ve geri alma
+## Backup and undo
 
-Yedek `%LOCALAPPDATA%\CS2FaceitOptimizer\backup.json` dosyasındadır. İlk değer korunur; aynı ayarı tekrar uygulamak yedeği bozmaz. Bu dosyayı silersen uygulama eski değerlere dönemez.
+Backups are in `%LOCALAPPDATA%\FreshWindowsSetup\backup.json`. The first value is kept, so applying a setting twice does not damage the backup. If you delete this file, the app cannot restore the old values. A setting that was already set before you used the app has no backup, so it has no **Undo** button.
 
-## Geliştirme
+To uninstall, choose **Undo all** in the app, then delete the folder. If you delete the folder first, your settings stay changed.
+
+## Development
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\Run-Tests.ps1
 ```
 
-Testler gerçek ayarları değiştirmez; geçici bir kayıt defteri anahtarı, geçici bir güç planı kopyası ve sahte uygulama paketleri kullanır.
+The tests do not change real settings. They use a temporary registry key, a temporary copy of a power plan and fake app packages.
 
 ---
 
-Bu proje FACEIT veya Valve ile bağlantılı değildir. Kendi sorumluluğunda kullan.
+Use at your own risk. This project is not affiliated with Microsoft.

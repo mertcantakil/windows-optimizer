@@ -1,6 +1,6 @@
 ﻿param(
-    [string]$UserSid,   # Yönetici olarak yeniden başlatırken asıl kullanıcıyı doğrulamak için
-    [switch]$NoShow     # Testler pencereyi kendisi yönetir
+    [string]$UserSid,   # Used after elevation to check that the account is still the same
+    [switch]$NoShow     # The tests control the window themselves
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,16 +8,19 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 . (Join-Path $PSScriptRoot 'Engine.ps1')
 . (Join-Path $PSScriptRoot 'Catalog.ps1')
 
+if (-not $NoShow) { Import-OldBackup }
+$Lang = Read-Language
+
 $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if ($UserSid -and $UserSid -ne $currentSid) {
-    [void][Windows.MessageBox]::Show('Yönetici izni başka bir kullanıcı hesabıyla verildi. Ayarlar yanlış hesaba yazılacağı için uygulama kapanıyor. Uygulamayı normal şekilde açarak yönetici gerektirmeyen ayarları kullanabilirsin.', 'CS2 FACEIT Optimizer')
+    [void][Windows.MessageBox]::Show((T 'Administrator rights were granted with a different user account. The app is closing because settings would be written to the wrong account. Open it normally to use the settings that do not need administrator rights.' 'Yönetici izni başka bir kullanıcı hesabıyla verildi. Ayarlar yanlış hesaba yazılacağı için uygulama kapanıyor. Uygulamayı normal şekilde açarak yönetici gerektirmeyen ayarları kullanabilirsin.'), 'Fresh Windows Setup')
     exit 1
 }
 
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="CS2 FACEIT Optimizer" Width="980" Height="720" MinWidth="820" MinHeight="560"
+        Title="Fresh Windows Setup" Width="980" Height="720" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="#14171C" Foreground="#E8EAED"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
@@ -74,18 +77,22 @@ if ($UserSid -and $UserSid -ne $currentSid) {
     <Border Background="#1A1E25" Padding="14,22">
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <RadioButton x:Name="LangTr" GroupName="Lang" Tag="tr" Style="{StaticResource Nav}" Content="TR" ToolTip="Türkçe"/>
+            <RadioButton x:Name="LangEn" GroupName="Lang" Tag="en" Style="{StaticResource Nav}" Content="EN" ToolTip="English" Margin="4,2,0,2"/>
+          </StackPanel>
           <TextBlock x:Name="AdminText" TextWrapping="Wrap" Foreground="#A9B0BA" FontSize="12" Margin="6,0,6,10"/>
-          <Button x:Name="AdminButton" Content="Yönetici olarak aç"/>
+          <Button x:Name="AdminButton"/>
         </StackPanel>
         <StackPanel>
-          <TextBlock Text="CS2 FACEIT" FontSize="20" FontWeight="Bold" Margin="6,0,0,0"/>
-          <TextBlock Text="Optimizer" FontSize="20" Foreground="#F0A43A" Margin="6,-4,0,20"/>
-          <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Content="Ayarlar" IsChecked="True"/>
-          <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Content="Uygulama kaldır"/>
-          <RadioButton x:Name="NavInstall" Style="{StaticResource Nav}" Content="Program kur"/>
-          <RadioButton x:Name="NavFaceit" Style="{StaticResource Nav}" Content="FACEIT kontrolü"/>
-          <RadioButton x:Name="NavSystem" Style="{StaticResource Nav}" Content="Sistem"/>
-          <RadioButton x:Name="NavTips" Style="{StaticResource Nav}" Content="CS2 önerileri"/>
+          <TextBlock Text="Fresh Windows" FontSize="20" FontWeight="Bold" Margin="6,0,0,0"/>
+          <TextBlock Text="Setup" FontSize="20" Foreground="#F0A43A" Margin="6,-4,0,20"/>
+          <RadioButton x:Name="NavRecommended" Style="{StaticResource Nav}" IsChecked="True"/>
+          <RadioButton x:Name="NavOptional" Style="{StaticResource Nav}"/>
+          <RadioButton x:Name="NavAdvanced" Style="{StaticResource Nav}"/>
+          <RadioButton x:Name="NavApps" Style="{StaticResource Nav}"/>
+          <RadioButton x:Name="NavInstall" Style="{StaticResource Nav}"/>
+          <RadioButton x:Name="NavSystem" Style="{StaticResource Nav}"/>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -98,11 +105,11 @@ if ($UserSid -and $UserSid -ne $currentSid) {
       <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="PageContent" Margin="0,0,10,0"/></ScrollViewer>
       <StackPanel x:Name="Footer" Grid.Row="2" Margin="0,14,0,0">
         <TextBlock x:Name="StatusText" TextWrapping="Wrap" Foreground="#A9B0BA" Margin="0,0,0,10"/>
-        <CheckBox x:Name="RestorePoint" Content="Önce Windows geri yükleme noktası oluştur" Margin="0,0,0,12"/>
+        <CheckBox x:Name="RestorePoint" Margin="0,0,0,12"/>
         <DockPanel LastChildFill="False">
-          <Button x:Name="RecommendedButton" Content="Önerilenleri seç"/>
-          <Button x:Name="UndoAllButton" Content="Tümünü geri al" Margin="10,0,0,0"/>
-          <Button x:Name="PreviewButton" Style="{StaticResource Primary}" Content="Önizle" DockPanel.Dock="Right"/>
+          <Button x:Name="SelectButton" Margin="0,0,10,0"/>
+          <Button x:Name="UndoAllButton"/>
+          <Button x:Name="PreviewButton" Style="{StaticResource Primary}" DockPanel.Dock="Right"/>
         </DockPanel>
       </StackPanel>
     </Grid>
@@ -111,7 +118,7 @@ if ($UserSid -and $UserSid -ne $currentSid) {
         <DockPanel>
           <TextBlock x:Name="OverlayTitle" DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button x:Name="CancelButton" Content="Vazgeç" IsCancel="True"/>
+            <Button x:Name="CancelButton" IsCancel="True"/>
             <Button x:Name="ConfirmButton" Style="{StaticResource Primary}" Margin="10,0,0,0"/>
           </StackPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="OverlayText" TextWrapping="Wrap" LineHeight="22"/></ScrollViewer>
@@ -129,26 +136,16 @@ foreach ($node in $xaml.SelectNodes('//*[@*[local-name()="Name"]]')) {
     if ($name) { $found = $window.FindName($name); if ($found) { $ui[$name] = $found } }
 }
 
-$settings = @(Get-OptimizerSettings)
+$grey = '#A9B0BA'; $soft = '#C3C9D1'; $white = '#E8EAED'; $green = '#6CCB8B'; $amber = '#F0A43A'; $red = '#F0776C'
 $apps = @()
-$programs = @(Get-ProgramCatalog)
-$page = 'Settings'
+$page = 'Recommended'
 $isAdmin = Test-Administrator
 $selected = @{}
 $pending = $null
 
-$pages = @{
-    Settings = @('Ayarlar', 'Ayarlı: bu ayar sende zaten yapılmış. Ayarlanmadı: istersen seçip uygulayabilirsin. Onaylamadan hiçbir şey değişmez.')
-    Apps     = @('Uygulama kaldır', 'Bunları Windows kendisi kurmuş olabilir; hiç açmasan da bilgisayarında dururlar. Kullanmadıklarını seç. Yalnızca senin hesabından kaldırılır, Microsoft Store''dan yeniden kurulabilir. Uygulamanın kendi verileri silinir.')
-    Install  = @('Program kur', 'Seçtiklerin Windows''un paket yöneticisi winget ile, ayrı bir pencerede kurulur. Lisans soruları çıkarsa o pencerede sen yanıtlarsın.')
-    Faceit   = @('FACEIT kontrolü', 'FACEIT Anti-Cheat bu Windows korumalarını isteyebilir. Bu sayfa yalnızca okur; hiçbirini değiştirmez.')
-    System   = @('Sistem', 'Oyun performansını etkileyen donanım ve bellek durumu.')
-    Tips     = @('CS2 önerileri', 'Bunları oyunun içinden kendin ayarlarsın. Uygulama CS2 dosyalarına dokunmaz.')
-}
-
 function ConvertTo-Brush($Hex) { [Windows.Media.BrushConverter]::new().ConvertFromString($Hex) }
 
-function New-Text($Text, $Size = 14, $Color = '#E8EAED', $Weight = 'Normal') {
+function New-Text($Text, $Size = 14, $Color = $white, $Weight = 'Normal') {
     $t = New-Object Windows.Controls.TextBlock
     $t.Text = $Text; $t.FontSize = $Size; $t.Foreground = ConvertTo-Brush $Color; $t.FontWeight = $Weight; $t.TextWrapping = 'Wrap'
     $t
@@ -160,46 +157,73 @@ function New-Card($Child) {
     $b
 }
 
-function Set-Status($Text, $Color = '#A9B0BA') {
+function Set-Status($Text = (T 'Backups are kept on this PC.' 'Yedekler bu bilgisayarda tutulur.'), $Color = $grey) {
     $ui.StatusText.Text = $Text
     $ui.StatusText.Foreground = ConvertTo-Brush $Color
 }
 
-# Açık sayfada seçilebilen öğeler
+# Rebuilds every text in the chosen language. Selections are kept because they are stored by id.
+function Update-Language {
+    $script:settings = @(Get-SetupSettings)
+    $script:programs = @(Get-ProgramCatalog)
+    $keep = T 'Nothing changes until you confirm, and every setting can be undone.' 'Onaylamadan hiçbir şey değişmez ve her ayar geri alınabilir.'
+    $script:pages = @{
+        Recommended = @((T 'Recommended' 'Önerilen'), "$(T 'Sensible on most PCs after a fresh Windows install.' 'Format sonrası çoğu bilgisayar için uygun ayarlar.') $keep")
+        Optional    = @((T 'Optional' 'İsteğe bağlı'), "$(T 'A matter of taste or of your hardware. Choose only what you want.' 'Zevkine veya donanımına bağlı ayarlar. Yalnızca istediklerini seç.') $keep")
+        Advanced    = @((T 'Advanced' 'Gelişmiş'), (T 'These can make your PC less secure or break features. Each one explains its effect before you can select it.' 'Bunlar bilgisayarının güvenliğini düşürebilir veya bazı özellikleri bozabilir. Her biri, seçmeden önce etkisini açıklar.'))
+        Apps        = @((T 'Remove apps' 'Uygulama kaldır'), (T 'Apps that may have come with Windows. They are removed only from your account and can be reinstalled from the Microsoft Store. Data inside the app is deleted.' 'Windows ile gelmiş olabilecek uygulamalar. Yalnızca senin hesabından kaldırılır, Microsoft Store''dan yeniden kurulabilir. Uygulamanın kendi verileri silinir.'))
+        Install     = @((T 'Install programs' 'Program kur'), (T 'Programs are installed in a separate window by winget, the Windows package manager. If it asks about a license, you answer there.' 'Programlar, Windows''un paket yöneticisi winget ile ayrı bir pencerede kurulur. Lisans sorusu çıkarsa o pencerede sen yanıtlarsın.'))
+        System      = @((T 'System' 'Sistem'), (T 'Hardware, security and memory status. This page only reads.' 'Donanım, güvenlik ve bellek durumu. Bu sayfa yalnızca okur.'))
+    }
+    foreach ($name in $pages.Keys) { $ui["Nav$name"].Content = $pages[$name][0] }
+    $ui.UndoAllButton.Content = T 'Undo all' 'Tümünü geri al'
+    $ui.CancelButton.Content = T 'Cancel' 'Vazgeç'
+    $ui.AdminButton.Content = T 'Open as administrator' 'Yönetici olarak aç'
+    $ui.AdminText.Text = if ($isAdmin) { T 'Running as administrator.' 'Yönetici olarak çalışıyor.' } else { T 'Many settings need administrator rights.' 'Birçok ayar yönetici izni ister.' }
+    $ui.RestorePoint.Content = if ($isAdmin) { T 'Create a Windows restore point first' 'Önce Windows geri yükleme noktası oluştur' } else { T 'Create a Windows restore point first (needs administrator)' 'Önce Windows geri yükleme noktası oluştur (yönetici izni gerekir)' }
+    Set-Status
+}
+
+# Items that can be selected on the open page
 function Get-PageItems {
     switch ($script:page) {
-        'Settings' { $settings }
         'Apps' { $apps }
         'Install' { $programs }
+        'System' { }
+        default { $settings | Where-Object { $_.Level -eq $script:page } }
     }
 }
 
 function Update-Buttons {
     $n = @(Get-PageItems | Where-Object { $selected[$_.Id] }).Count
-    $text = @{ Settings = 'Önizle'; Apps = 'Kaldır'; Install = 'Kur' }[$script:page]
+    $text = switch ($script:page) { 'Apps' { T 'Remove' 'Kaldır' } 'Install' { T 'Install' 'Kur' } default { T 'Preview' 'Önizle' } }
     $ui.PreviewButton.Content = if ($n) { "$text ($n)" } else { $text }
     $ui.PreviewButton.IsEnabled = $n -gt 0
     $ui.UndoAllButton.IsEnabled = (Read-Backup).Count -gt 0
 }
 
 function Add-Heading($Text) {
-    $head = New-Text $Text 16 '#E8EAED' 'SemiBold'
+    $head = New-Text $Text 16 $white 'SemiBold'
     $head.Margin = if ($ui.PageContent.Children.Count) { '0,14,0,8' } else { '0,0,0,8' }
     [void]$ui.PageContent.Children.Add($head)
 }
 
-# Seçim kutulu kart. Durum boş bırakılabilir; Button verilirse durumun altına eklenir.
+# Advanced items are selected only after their warning is accepted.
+function Request-Risk($Item, $Check) {
+    $text = "$($Item.Info)`n`n$(T 'How it can affect your PC' 'Bilgisayarını nasıl etkileyebilir')`n$($Item.Risk)`n`n$(T 'You can undo it later on this page.' 'Daha sonra bu sayfadan geri alabilirsin.')"
+    Show-Overlay $Item.Title $text (T 'I understand, select it' 'Anladım, seç') @{ Type = 'Accept'; Items = @($Item); Check = $Check } $true
+}
+
+# Card with a checkbox. Button, if given, goes under the status label.
 function Add-PickCard($Item, $Info, $Tags, $State, $Color, $CanPick, $Button) {
     if (-not $CanPick) { $selected.Remove($Item.Id) }
     $dock = New-Object Windows.Controls.DockPanel
     $side = New-Object Windows.Controls.StackPanel
     $side.Margin = '16,0,0,0'; $side.MinWidth = 90
     [Windows.Controls.DockPanel]::SetDock($side, 'Right')
-    if ($State) {
-        $label = New-Text $State 13 $Color 'SemiBold'
-        $label.HorizontalAlignment = 'Right'
-        [void]$side.Children.Add($label)
-    }
+    $label = New-Text $State 13 $Color 'SemiBold'
+    $label.HorizontalAlignment = 'Right'
+    [void]$side.Children.Add($label)
     if ($Button) {
         $Button.Padding = '12,5'; $Button.Margin = '0,8,0,0'; $Button.HorizontalAlignment = 'Right'
         [void]$side.Children.Add($Button)
@@ -208,17 +232,22 @@ function Add-PickCard($Item, $Info, $Tags, $State, $Color, $CanPick, $Button) {
 
     $body = New-Object Windows.Controls.StackPanel
     $check = New-Object Windows.Controls.CheckBox
-    $check.Content = New-Text $Item.Title 15 '#E8EAED' 'SemiBold'
-    $check.Tag = $Item.Id; $check.IsEnabled = $CanPick; $check.IsChecked = [bool]$selected[$Item.Id]
+    $check.Content = New-Text $Item.Title 15 $white 'SemiBold'
+    $check.Tag = $Item; $check.IsEnabled = $CanPick; $check.IsChecked = [bool]$selected[$Item.Id]
     [Windows.Automation.AutomationProperties]::SetName($check, $Item.Title)
-    $check.Add_Checked({ param($src) $selected[$src.Tag] = $true; Update-Buttons })
-    $check.Add_Unchecked({ param($src) $selected.Remove($src.Tag); Update-Buttons })
+    $check.Add_Checked({ param($src)
+        $item = $src.Tag
+        if ($item.Level -eq 'Advanced' -and -not $selected[$item.Id]) { $src.IsChecked = $false; Request-Risk $item $src; return }
+        $selected[$item.Id] = $true
+        Update-Buttons
+    })
+    $check.Add_Unchecked({ param($src) $selected.Remove($src.Tag.Id); Update-Buttons })
     [void]$body.Children.Add($check)
-    $line = New-Text $Info 14 '#C3C9D1'
+    $line = New-Text $Info 14 $soft
     $line.Margin = '24,5,0,0'
     [void]$body.Children.Add($line)
     if ($Tags) {
-        $line = New-Text ($Tags -join ' · ') 13 '#A9B0BA'
+        $line = New-Text ($Tags -join ' · ') 13 $grey
         $line.Margin = '24,5,0,0'
         [void]$body.Children.Add($line)
     }
@@ -229,22 +258,25 @@ function Add-PickCard($Item, $Info, $Tags, $State, $Color, $CanPick, $Button) {
 function Show-SettingsPage {
     $backup = Read-Backup
     $group = $null
-    foreach ($s in $settings) {
+    foreach ($s in Get-PageItems) {
         if ($s.Group -ne $group) { $group = $s.Group; Add-Heading $group }
         $problem = $null
         try { $ok = Test-Setting $s } catch { $ok = $false; $problem = $_.Exception.Message }
         $locked = $s.Admin -and -not $isAdmin
-        $state = if ($problem) { 'Desteklenmiyor', '#A9B0BA' } elseif ($ok) { 'Ayarlı', '#6CCB8B' } elseif ($locked) { 'Yönetici gerekli', '#A9B0BA' } elseif ($s.Recommended) { 'Ayarlanmadı', '#F0A43A' } else { 'Ayarlanmadı', '#A9B0BA' }
+        $state = if ($problem) { (T 'Not supported' 'Desteklenmiyor'), $grey }
+            elseif ($ok -and $s.Level -eq 'Advanced') { (T 'Set' 'Ayarlı'), $red }
+            elseif ($ok) { (T 'Set' 'Ayarlı'), $green }
+            elseif ($locked) { (T 'Needs administrator' 'Yönetici gerekli'), $grey }
+            else { (T 'Not set' 'Ayarlanmadı'), $(if ($s.Level -eq 'Recommended') { $amber } else { $grey }) }
         $undo = $null
         if ($backup.Contains($s.Id)) {
             $undo = New-Object Windows.Controls.Button
-            $undo.Content = 'Geri al'; $undo.Tag = $s; $undo.IsEnabled = -not $locked
+            $undo.Content = T 'Undo' 'Geri al'; $undo.Tag = $s; $undo.IsEnabled = -not $locked
             $undo.Add_Click({ param($src) Start-Undo @($src.Tag) })
         }
-        $tags = @($(if ($s.Recommended) { 'Önerilen' } else { 'İsteğe bağlı' }))
-        if ($s.Admin) { $tags += 'yönetici izni ister' }
-        if ($s.Reboot) { $tags += 'yeniden başlatınca etkinleşir' }
-        if ($s.Relogin) { $tags += 'oturumu kapatıp açınca etkinleşir' }
+        $tags = @()
+        if ($s.Reboot) { $tags += T 'Takes effect after a restart' 'Yeniden başlatınca etkinleşir' }
+        if ($s.Relogin) { $tags += T 'Takes effect after you sign out and in' 'Oturumu kapatıp açınca etkinleşir' }
         Add-PickCard $s $(if ($problem) { $problem } else { $s.Info }) $tags $state[0] $state[1] (-not ($ok -or $locked -or $problem)) $undo
     }
 }
@@ -256,17 +288,18 @@ function Show-AppsPage {
     foreach ($a in $apps) {
         $family = $installed[$a.Id].PackageFamilyName
         $entry = @($start | Where-Object { $_.AppID -like "$family!*" })
-        $where = if ($entry) { "Başlat'taki adı: $($entry[0].Name)" } else { 'Başlat menüsünde görünmez' }
-        Add-PickCard $a $a.Info @($(if ($a.Recommended) { 'Önerilen' } else { 'Kullanmıyorsan kaldırabilirsin' }), $where) 'Bilgisayarında var' '#A9B0BA' $true
+        $where = if ($entry) { "$(T 'In Start as' 'Başlat''taki adı'): $($entry[0].Name)" } else { T 'Not shown in Start' 'Başlat menüsünde görünmez' }
+        $kind = if ($a.Level -eq 'Recommended') { T 'Recommended' 'Önerilen' } else { T 'Remove it if you do not use it' 'Kullanmıyorsan kaldırabilirsin' }
+        Add-PickCard $a $a.Info @($kind, $where) (T 'On this PC' 'Bilgisayarında var') $grey $true
     }
-    if (-not $apps) { [void]$ui.PageContent.Children.Add((New-Text 'Listedeki uygulamaların hiçbiri kurulu değil.' 14 '#C3C9D1')) }
+    if (-not $apps) { [void]$ui.PageContent.Children.Add((New-Text (T 'None of the listed apps are on this PC.' 'Listedeki uygulamaların hiçbiri bilgisayarında yok.') 14 $soft)) }
 
     $removed = @(Get-RemovedApps | Where-Object { -not $installed[$_.Id] })
-    if ($removed) { Add-Heading 'Bu araçla kaldırılanlar' }
+    if ($removed) { Add-Heading (T 'Removed with this app' 'Bu araçla kaldırılanlar') }
     foreach ($r in $removed) {
         $dock = New-Object Windows.Controls.DockPanel
         $open = New-Object Windows.Controls.Button
-        $open.Content = 'Mağazada aç'; $open.Padding = '12,5'; $open.Tag = $r.Family
+        $open.Content = T 'Open in Store' 'Mağazada aç'; $open.Padding = '12,5'; $open.Tag = $r.Family
         $open.Add_Click({ param($src) Start-Process "ms-windows-store://pdp/?PFN=$($src.Tag)" })
         [Windows.Controls.DockPanel]::SetDock($open, 'Right')
         [void]$dock.Children.Add($open)
@@ -281,15 +314,15 @@ function Show-InstallPage {
     $names = @(Get-InstalledProgramNames)
     foreach ($p in $programs) {
         $has = [bool](Test-ProgramInstalled $p $names)
-        $state = if ($has) { 'Kurulu', '#6CCB8B' } else { 'Kurulu değil', '#A9B0BA' }
-        Add-PickCard $p $p.Info @($(if ($p.Recommended) { 'Önerilen' } else { 'İsteğe bağlı' })) $state[0] $state[1] (-not $has)
+        $state = if ($has) { (T 'Installed' 'Kurulu'), $green } else { (T 'Not installed' 'Kurulu değil'), $grey }
+        Add-PickCard $p $p.Info @($(if ($p.Level -eq 'Recommended') { T 'Recommended' 'Önerilen' } else { T 'Optional' 'İsteğe bağlı' })) $state[0] $state[1] (-not $has)
     }
-    Add-Heading 'Sürücüler'
-    [void]$ui.PageContent.Children.Add((New-Text 'Ekran kartı ve anakart sürücüsünü üreticinin kendi sitesinden kur.' 14 '#C3C9D1'))
+    Add-Heading (T 'Drivers' 'Sürücüler')
+    [void]$ui.PageContent.Children.Add((New-Text (T 'Get graphics and motherboard drivers from the manufacturer''s own site.' 'Ekran kartı ve anakart sürücülerini üreticinin kendi sitesinden kur.') 14 $soft))
     $row = New-Object Windows.Controls.WrapPanel
     $row.Margin = '0,10,0,0'
     foreach ($l in @(
-            @{ Text = 'NVIDIA'; Url = 'https://www.nvidia.com/tr-tr/drivers/' }
+            @{ Text = 'NVIDIA'; Url = 'https://www.nvidia.com/' + (T 'en-us' 'tr-tr') + '/drivers/' }
             @{ Text = 'AMD'; Url = 'https://www.amd.com/en/support/download/drivers.html' }
             @{ Text = 'Intel'; Url = 'https://www.intel.com/content/www/us/en/download-center/home.html' }
         )) {
@@ -302,7 +335,7 @@ function Show-InstallPage {
 }
 
 function Add-CheckCards($Checks) {
-    $look = @{ Ok = @('Sorun yok', '#6CCB8B'); Bad = @('Kontrol et', '#F0A43A'); Unknown = @('Belirsiz', '#A9B0BA'); Info = @('Bilgi', '#7FB2E5') }
+    $look = @{ Ok = @((T 'OK' 'Sorun yok'), $green); Bad = @((T 'Check this' 'Kontrol et'), $amber); Unknown = @((T 'Unknown' 'Belirsiz'), $grey); Info = @((T 'Info' 'Bilgi'), '#7FB2E5') }
     foreach ($c in $Checks) {
         $dock = New-Object Windows.Controls.DockPanel
         $label = New-Text $look[$c.State][0] 13 $look[$c.State][1] 'SemiBold'
@@ -310,21 +343,24 @@ function Add-CheckCards($Checks) {
         [Windows.Controls.DockPanel]::SetDock($label, 'Right')
         [void]$dock.Children.Add($label)
         $body = New-Object Windows.Controls.StackPanel
-        [void]$body.Children.Add((New-Text $c.Title 15 '#E8EAED' 'SemiBold'))
-        [void]$body.Children.Add((New-Text $c.Detail 14 '#C3C9D1'))
+        [void]$body.Children.Add((New-Text $c.Title 15 $white 'SemiBold'))
+        [void]$body.Children.Add((New-Text $c.Detail 14 $soft))
         [void]$dock.Children.Add($body)
         [void]$ui.PageContent.Children.Add((New-Card $dock))
     }
 }
 
 function Show-SystemPage {
+    Add-Heading (T 'Hardware' 'Donanım')
     Add-CheckCards (Get-SystemChecks)
-    Add-Heading 'En çok bellek kullanan uygulamalar'
+    Add-Heading (T 'Security' 'Güvenlik')
+    Add-CheckCards (Get-SecurityChecks)
+    Add-Heading (T 'Apps using the most memory' 'En çok bellek kullanan uygulamalar')
     $list = New-Object Windows.Controls.StackPanel
     foreach ($a in Get-TopMemoryApps) {
         $row = New-Object Windows.Controls.DockPanel
         $row.Margin = '0,3'
-        $mb = New-Text ('{0:N0} MB' -f $a.MB) 13 '#A9B0BA'
+        $mb = New-Text ('{0:N0} MB' -f $a.MB) 13 $grey
         [Windows.Controls.DockPanel]::SetDock($mb, 'Right')
         [void]$row.Children.Add($mb)
         [void]$row.Children.Add((New-Text $a.Name 13))
@@ -332,53 +368,40 @@ function Show-SystemPage {
     }
     [void]$ui.PageContent.Children.Add((New-Card $list))
     $start = New-Object Windows.Controls.Button
-    $start.Content = 'Başlangıç uygulamalarını aç'; $start.HorizontalAlignment = 'Left'
+    $start.Content = T 'Open startup apps' 'Başlangıç uygulamalarını aç'; $start.HorizontalAlignment = 'Left'
     $start.Add_Click({ Start-Process 'ms-settings:startupapps' })
     [void]$ui.PageContent.Children.Add($start)
 }
 
-function Show-TipsPage {
-    $tips = @(
-        @{ Title = 'NVIDIA Reflex: Açık'; Text = 'Gecikmeyi azaltmanın en kolay yolu. Video > Gelişmiş bölümünde. AMD kartlarda Anti-Lag seçeneğine bak.' }
-        @{ Title = 'Tam ekran'; Text = 'Pencereli modlar yerine "Tam ekran" kullan ve oyunda seçilen yenileme hızının monitörünle aynı olduğunu kontrol et.' }
-        @{ Title = 'Dikey eşitleme'; Text = 'G-Sync / FreeSync kullanmıyorsan kapat. Kullanıyorsan yırtılma ve gecikme tercihine göre kendin dene.' }
-        @{ Title = 'Kare sınırı'; Text = 'Kare hızı çok dalgalanıyorsa fps_max ile sürekli tutabildiğin bir değere sabitle. Sabit kare süresi, yüksek ama oynak FPS''ten iyidir.' }
-        @{ Title = 'Önce arka plan'; Text = 'Bellek azsa maçtan önce tarayıcıyı kapat. Çoğu sistemde Windows ayarlarından daha çok fark eder.' }
-        @{ Title = 'Tek tek dene'; Text = 'Her değişiklikten sonra aynı haritada karşılaştır. Fark görmediğin ayarı geri al.' }
-    )
-    foreach ($t in $tips) {
-        $p = New-Object Windows.Controls.StackPanel
-        [void]$p.Children.Add((New-Text $t.Title 15 '#E8EAED' 'SemiBold'))
-        [void]$p.Children.Add((New-Text $t.Text 14 '#C3C9D1'))
-        [void]$ui.PageContent.Children.Add((New-Card $p))
-    }
-}
-
 function Show-Page($Name) {
     $script:page = $Name
+    $isSettings = $Name -in 'Recommended', 'Optional', 'Advanced'
     $ui.PageTitle.Text = $pages[$Name][0]; $ui.PageInfo.Text = $pages[$Name][1]
     $ui.PageContent.Children.Clear()
     $ui.Scroller.ScrollToTop()
-    $ui.Footer.Visibility = if ($Name -in 'Settings', 'Apps', 'Install') { 'Visible' } else { 'Collapsed' }
-    $ui.RestorePoint.Visibility = $ui.UndoAllButton.Visibility = if ($Name -eq 'Settings') { 'Visible' } else { 'Collapsed' }
+    $ui.Footer.Visibility = if ($Name -eq 'System') { 'Collapsed' } else { 'Visible' }
+    $ui.RestorePoint.Visibility = $ui.UndoAllButton.Visibility = if ($isSettings) { 'Visible' } else { 'Collapsed' }
+    $ui.SelectButton.Visibility = if ($Name -in 'Optional', 'Advanced') { 'Collapsed' } else { 'Visible' }
+    $ui.SelectButton.Content = if ($Name -eq 'Recommended') { T 'Select all' 'Tümünü seç' } else { T 'Select recommended' 'Önerilenleri seç' }
     $window.Cursor = [Windows.Input.Cursors]::Wait
     try {
         switch ($Name) {
-            'Settings' { Show-SettingsPage; Update-Buttons }
-            'Apps' { Show-AppsPage; Update-Buttons }
-            'Install' { Show-InstallPage; Update-Buttons }
-            'Faceit' { Add-CheckCards (Get-FaceitChecks) }
+            'Apps' { Show-AppsPage }
+            'Install' { Show-InstallPage }
             'System' { Show-SystemPage }
-            'Tips' { Show-TipsPage }
+            default { Show-SettingsPage }
         }
+        Update-Buttons
     } catch {
-        [void]$ui.PageContent.Children.Add((New-Text "Bu sayfa yüklenemedi: $($_.Exception.Message)" 14 '#F0A43A'))
+        [void]$ui.PageContent.Children.Add((New-Text "$(T 'This page could not be loaded' 'Bu sayfa yüklenemedi'): $($_.Exception.Message)" 14 $amber))
     } finally { $window.Cursor = $null }
 }
 
-function Show-Overlay($Title, $Text, $Confirm, $Action) {
+function Show-Overlay($Title, $Text, $Confirm, $Action, $Danger = $false) {
     $script:pending = $Action
     $ui.OverlayTitle.Text = $Title; $ui.OverlayText.Text = $Text; $ui.ConfirmButton.Content = $Confirm
+    $ui.OverlayTitle.Foreground = ConvertTo-Brush $(if ($Danger) { $red } else { $white })
+    $ui.ConfirmButton.Background = ConvertTo-Brush $(if ($Danger) { $red } else { $amber })
     $ui.Overlay.Visibility = 'Visible'
     [void]$ui.CancelButton.Focus()
 }
@@ -390,41 +413,42 @@ function Start-Preview {
     if (-not $items) { return }
     $names = ($items | ForEach-Object { "    $($_.Title)" }) -join "`n"
     switch ($script:page) {
-        'Settings' {
+        'Apps' { Show-Overlay (T 'These will be removed' 'Şunlar kaldırılacak') "$names`n`n$(T 'Data inside these apps is deleted too. You can reinstall them from the Microsoft Store.' 'Bu uygulamaların içindeki veriler de silinir. Yeniden kurmak için Microsoft Store kullanılır.')" (T 'Remove' 'Kaldır') @{ Type = 'Remove'; Items = $items } }
+        'Install' { Show-Overlay (T 'These will be installed' 'Şunlar kurulacak') "$names`n`n$(T 'The installation starts in a separate window and uses the internet.' 'Kurulum ayrı bir pencerede başlar ve internet kullanır.')" (T 'Install' 'Kur') @{ Type = 'Install'; Items = $items } }
+        default {
             $text = foreach ($s in $items) { $s.Title; Get-SettingPreview $s | ForEach-Object { "    $_" }; '' }
-            Show-Overlay 'Şunlar değişecek' (($text -join "`n").Trim()) 'Uygula' @{ Type = 'Apply'; Items = $items }
+            Show-Overlay (T 'These will change' 'Şunlar değişecek') (($text -join "`n").Trim()) (T 'Apply' 'Uygula') @{ Type = 'Apply'; Items = $items } ($script:page -eq 'Advanced')
         }
-        'Apps' { Show-Overlay 'Şunlar kaldırılacak' "$names`n`nBu uygulamaların içindeki veriler de silinir. Yeniden kurmak için Microsoft Store kullanılır." 'Kaldır' @{ Type = 'Remove'; Items = $items } }
-        'Install' { Show-Overlay 'Şunlar kurulacak' "$names`n`nKurulum ayrı bir pencerede başlar ve internet kullanır." 'Kur' @{ Type = 'Install'; Items = $items } }
     }
 }
 
 function Start-Install($Items) {
     if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-        Set-Status 'winget bulunamadı. Microsoft Store''dan "Uygulama Yükleyicisi"ni güncelleyip yeniden dene.' '#F0A43A'
+        Set-Status (T 'winget was not found. Update "App Installer" in the Microsoft Store and try again.' 'winget bulunamadı. Microsoft Store''dan "Uygulama Yükleyicisi"ni güncelleyip yeniden dene.') $amber
         return
     }
-    Start-Process cmd.exe -ArgumentList "/k title Program kurulumu & $(Get-InstallCommand $Items)"
+    Start-Process cmd.exe -ArgumentList "/k title Fresh Windows Setup & $(Get-InstallCommand $Items)"
     foreach ($p in $Items) { $selected.Remove($p.Id) }
-    Set-Status 'Kurulum ayrı pencerede başladı. Sonucu o pencereden takip et.'
+    Set-Status (T 'The installation started in a separate window. Follow it there.' 'Kurulum ayrı pencerede başladı. Sonucu o pencereden takip et.')
     Show-Page 'Install'
 }
 
 function Start-Undo($Items) {
-    $text = "Eski değerleri geri yüklenecek:`n`n" + (($Items | ForEach-Object { "    $($_.Title)" }) -join "`n")
-    Show-Overlay 'Geri al' $text 'Geri al' @{ Type = 'Undo'; Items = $Items }
+    $text = "$(T 'The previous values will be restored for:' 'Eski değerleri geri yüklenecek:')`n`n" + (($Items | ForEach-Object { "    $($_.Title)" }) -join "`n")
+    Show-Overlay (T 'Undo' 'Geri al') $text (T 'Undo' 'Geri al') @{ Type = 'Undo'; Items = $Items }
 }
 
 function Complete-Pending {
     $job = $script:pending
     Hide-Overlay
     if (-not $job) { return }
+    if ($job.Type -eq 'Accept') { $selected[$job.Items[0].Id] = $true; $job.Check.IsChecked = $true; return }
     if ($job.Type -eq 'Install') { Start-Install $job.Items; return }
     $window.Cursor = [Windows.Input.Cursors]::Wait
     try {
         if ($job.Type -eq 'Apply' -and $ui.RestorePoint.IsChecked) {
             try { New-SafetyRestorePoint } catch {
-                Set-Status "Geri yükleme noktası oluşturulamadı, bu yüzden hiçbir ayar değişmedi. $($_.Exception.Message) İstersen kutunun işaretini kaldırıp devam et." '#F0A43A'
+                Set-Status "$(T 'The restore point could not be created, so nothing was changed.' 'Geri yükleme noktası oluşturulamadı, bu yüzden hiçbir ayar değişmedi.') $($_.Exception.Message) $(T 'Clear the checkbox to continue without it.' 'İstersen kutunun işaretini kaldırıp devam et.')" $amber
                 return
             }
         }
@@ -436,31 +460,38 @@ function Complete-Pending {
                 $done += $s
             } catch { $failed += "$($s.Title): $($_.Exception.Message)" }
         }
-        $msg = "$($done.Count) " + @{ Apply = 'ayar uygulandı.'; Undo = 'ayar geri alındı.'; Remove = 'uygulama kaldırıldı.' }[$job.Type]
-        if ($done | Where-Object { $_.Reboot }) { $msg += ' Hepsinin etkinleşmesi için bilgisayarı yeniden başlat.' }
-        elseif ($done | Where-Object { $_.Relogin }) { $msg += ' Hepsinin etkinleşmesi için oturumu kapatıp aç.' }
-        if ($failed) { Set-Status "$msg Başarısız: $($failed -join ' | ')" '#F0A43A' } else { Set-Status $msg '#6CCB8B' }
+        $msg = switch ($job.Type) {
+            'Apply' { T "Settings applied: $($done.Count)." "$($done.Count) ayar uygulandı." }
+            'Undo' { T "Settings undone: $($done.Count)." "$($done.Count) ayar geri alındı." }
+            'Remove' { T "Apps removed: $($done.Count)." "$($done.Count) uygulama kaldırıldı." }
+        }
+        if ($done | Where-Object { $_.Reboot }) { $msg += ' ' + (T 'Restart the PC for everything to take effect.' 'Hepsinin etkinleşmesi için bilgisayarı yeniden başlat.') }
+        elseif ($done | Where-Object { $_.Relogin }) { $msg += ' ' + (T 'Sign out and in for everything to take effect.' 'Hepsinin etkinleşmesi için oturumu kapatıp aç.') }
+        if ($failed) { Set-Status "$msg $(T 'Failed' 'Başarısız'): $($failed -join ' | ')" $amber } else { Set-Status $msg $green }
         Show-Page $script:page
     } finally { $window.Cursor = $null }
 }
 
-$defaultStatus = 'Yedekler bu bilgisayarda tutulur.'
-foreach ($name in 'Settings', 'Apps', 'Install', 'Faceit', 'System', 'Tips') {
+$needAdmin = { T 'Use "Open as administrator" at the bottom left to select the locked settings.' 'Kilitli ayarları seçmek için sol alttan "Yönetici olarak aç" düğmesini kullan.' }
+
+foreach ($name in 'Recommended', 'Optional', 'Advanced', 'Apps', 'Install', 'System') {
     $ui["Nav$name"].Tag = $name
-    $ui["Nav$name"].Add_Checked({ param($src) Set-Status $defaultStatus; Show-Page $src.Tag })
+    $ui["Nav$name"].Add_Checked({ param($src)
+        if ($src.Tag -eq 'Advanced' -and -not $isAdmin) { Set-Status (& $needAdmin) $amber } else { Set-Status }
+        Show-Page $src.Tag
+    })
 }
-$ui.RecommendedButton.Add_Click({
-    foreach ($i in Get-PageItems) { if ($i.Recommended) { $selected[$i.Id] = $true } }
-    $locked = @(if ($script:page -eq 'Settings' -and -not $isAdmin) { $settings | Where-Object { $_.Recommended -and $_.Admin -and -not (Test-Setting $_) } })
-    if ($locked) { Set-Status "$($locked.Count) önerilen ayar yönetici izni istiyor. Onları da seçmek için sol alttan Yönetici olarak aç." '#F0A43A' }
+$ui.SelectButton.Add_Click({
+    foreach ($i in Get-PageItems) { if ($i.Level -eq 'Recommended') { $selected[$i.Id] = $true } }
+    if ($script:page -eq 'Recommended' -and -not $isAdmin -and @(Get-PageItems | Where-Object { $_.Admin -and -not (Test-Setting $_) })) { Set-Status (& $needAdmin) $amber }
     Show-Page $script:page
 })
 $ui.PreviewButton.Add_Click({ Start-Preview })
 $ui.UndoAllButton.Add_Click({
     $backup = Read-Backup
     $items = @($settings | Where-Object { $backup.Contains($_.Id) -and ($isAdmin -or -not $_.Admin) })
-    if (-not $items) { Set-Status 'Kalan ayarı geri almak için uygulamayı yönetici olarak aç.' '#F0A43A'; return }
-    [array]::Reverse($items)   # Güç planı en son geri döner
+    if (-not $items) { Set-Status (T 'Open the app as administrator to undo the remaining settings.' 'Kalan ayarları geri almak için uygulamayı yönetici olarak aç.') $amber; return }
+    [array]::Reverse($items)   # The power plan goes back last
     Start-Undo $items
 })
 $ui.CancelButton.Add_Click({ Hide-Overlay })
@@ -468,19 +499,21 @@ $ui.ConfirmButton.Add_Click({ Complete-Pending })
 $ui.AdminButton.Add_Click({
     $arguments = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "{0}" -UserSid {1}' -f $PSCommandPath, $currentSid
     try { Start-Process "$PSHOME\powershell.exe" -Verb RunAs -ArgumentList $arguments; $window.Close() }
-    catch { Set-Status 'Yönetici izni verilmedi.' }
+    catch { Set-Status (T 'Administrator rights were not granted.' 'Yönetici izni verilmedi.') }
 })
 
-if ($isAdmin) {
-    $ui.AdminButton.Visibility = 'Collapsed'; $ui.AdminText.Text = 'Yönetici olarak çalışıyor.'
-} else {
-    $ui.AdminText.Text = 'Bazı ayarlar yönetici izni ister. Format sonrası böyle aç:'
-    $ui.RestorePoint.IsEnabled = $false
-    $ui.RestorePoint.Content = 'Windows geri yükleme noktası oluştur (yönetici izni gerekir)'
+if ($isAdmin) { $ui.AdminButton.Visibility = 'Collapsed' } else { $ui.RestorePoint.IsEnabled = $false }
+$ui[$(if ($Lang -eq 'tr') { 'LangTr' } else { 'LangEn' })].IsChecked = $true
+foreach ($name in 'LangEn', 'LangTr') {
+    $ui[$name].Add_Checked({ param($src)
+        Save-Language $src.Tag
+        Update-Language
+        Show-Page $script:page
+    })
 }
-Set-Status $defaultStatus
+Update-Language
 
 if (-not $NoShow) {
-    Show-Page 'Settings'
+    Show-Page 'Recommended'
     [void]$window.ShowDialog()
 }

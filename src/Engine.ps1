@@ -1,6 +1,35 @@
-﻿# Ayar motoru: okuma, yedekleme, uygulama ve geri alma. Arayüz içermez.
+﻿# Reads, backs up, applies and undoes settings. Contains no interface code.
 
-$script:BackupDir = Join-Path $env:LOCALAPPDATA 'CS2FaceitOptimizer'
+$script:BackupDir = Join-Path $env:LOCALAPPDATA 'FreshWindowsSetup'
+$script:Lang = 'en'
+
+# --- Language ---------------------------------------------------------------
+
+function T($English, $Turkish) { if ($script:Lang -eq 'tr') { $Turkish } else { $English } }
+
+function Get-LanguagePath { Join-Path $script:BackupDir 'language.txt' }
+
+function Read-Language {
+    $path = Get-LanguagePath
+    if ((Test-Path -LiteralPath $path) -and [IO.File]::ReadAllText($path).Trim() -eq 'tr') { 'tr' } else { 'en' }
+}
+
+function Save-Language($Language) {
+    $script:Lang = $Language
+    [void][IO.Directory]::CreateDirectory($script:BackupDir)
+    [IO.File]::WriteAllText((Get-LanguagePath), $Language)
+}
+
+# Earlier versions used another folder. Its backups are copied so that old changes can still be undone.
+function Import-OldBackup($OldDir = (Join-Path $env:LOCALAPPDATA 'CS2FaceitOptimizer')) {
+    foreach ($name in 'backup.json', 'removed-apps.json') {
+        $old = Join-Path $OldDir $name; $new = Join-Path $script:BackupDir $name
+        if ((Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath $new)) {
+            [void][IO.Directory]::CreateDirectory($script:BackupDir)
+            Copy-Item -LiteralPath $old -Destination $new
+        }
+    }
+}
 
 $script:HighPerformance = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
 $script:Balanced        = '381b4222-f694-41f0-9685-ff5bb260df2e'
@@ -10,19 +39,19 @@ $script:CpuMinimum      = '893dee8e-2bef-41e0-89c6-b55d0929964c'
 $script:UsbSubgroup     = '2a737441-1930-4402-8d77-b2bebba308a3'
 $script:UsbSuspend      = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
 
-# --- Kayıt defteri ---------------------------------------------------------
+# --- Registry ---------------------------------------------------------------
 
 function Open-RegKey($Path, [switch]$Write) {
     $hive, $sub = $Path -split '\\', 2
     $root = switch ($hive) {
         'HKCU' { [Microsoft.Win32.Registry]::CurrentUser }
         'HKLM' { [Microsoft.Win32.Registry]::LocalMachine }
-        default { throw "Desteklenmeyen kayıt defteri yolu: $Path" }
+        default { throw "Unsupported registry path: $Path" }
     }
     if ($Write) { $root.CreateSubKey($sub) } else { $root.OpenSubKey($sub) }
 }
 
-# Yolun var olmayan ilk anahtarını döndürür; geri alırken bizim oluşturduğumuz boş anahtarları silmek için.
+# Returns the first key in the path that does not exist, so that undo can remove the empty keys we created.
 function Get-MissingKey($Path) {
     $parts = $Path -split '\\'
     for ($i = 1; $i -lt $parts.Count; $i++) {
@@ -51,25 +80,25 @@ function Remove-EmptyKeys($Path, $Top) {
 
 function Invoke-PowerCfg([string[]]$Arguments) {
     $out = & "$env:SystemRoot\System32\powercfg.exe" @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "powercfg $($Arguments -join ' ') başarısız oldu (kod $LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) { throw "powercfg $($Arguments -join ' ') $(T 'failed' 'başarısız oldu') ($LASTEXITCODE)." }
     $out -join "`n"
 }
 
 function Get-ActiveScheme {
     $text = Invoke-PowerCfg '/getactivescheme'
-    if ($text -notmatch '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') { throw 'Etkin güç planı okunamadı.' }
-    $Matches[0].ToLower()
+    if ($text -notmatch '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') { throw (T 'The active power plan could not be read.' 'Etkin güç planı okunamadı.') }
+    $Matches[0].ToLowerInvariant()
 }
 
 function Get-PowerIndex($Scheme, $Sub, $Setting) {
-    # Çıktı dile göre değişir; son iki onaltılık değer her dilde sırasıyla prize takılı ve pil değeridir.
+    # The output is localized; the last two hexadecimal values are always the plugged-in and battery values.
     $found = [regex]::Matches((Invoke-PowerCfg '/query', $Scheme, $Sub, $Setting), '0x[0-9a-fA-F]{8}')
     if ($found.Count -lt 2) { return $null }
     [Convert]::ToInt32($found[$found.Count - 2].Value, 16)
 }
 
-# Windows 11'deki "Güç modu", Dengeli planın üzerine eklenir ve etkin plan adında görünmez.
-# Kopyalanmış planların kimliği farklı olabildiği için adına değil, işlemci alt sınırına bakılır.
+# The Windows 11 "Power mode" sits on top of the Balanced plan and does not show in the plan name.
+# Copied plans can have any id, so the minimum processor state is checked instead of the name.
 function Test-PerformancePower {
     $scheme = Get-ActiveScheme
     if ($scheme -eq $script:HighPerformance) { return $true }
@@ -80,7 +109,7 @@ function Test-PerformancePower {
     try { (Get-PowerIndex $scheme $script:CpuSubgroup $script:CpuMinimum) -eq 100 } catch { $false }
 }
 
-# GPU zamanlamasının gerçek durumu. Kayıt defterinde değer yokken de Windows bunu varsayılan olarak açmış olabilir.
+# The live state of GPU scheduling. Windows may have it on by default even without a registry value.
 function Get-HagsEnabled {
     if (-not ('OptimizerGpu' -as [type])) {
         Add-Type -TypeDefinition @"
@@ -94,7 +123,7 @@ public static class OptimizerGpu {
     [DllImport("gdi32.dll")] static extern int D3DKMTOpenAdapterFromGdiDisplayName(ref OpenAdapter o);
     [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref QueryInfo q);
     [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint adapter);
-    // Dönüş: -1 okunamadı, aksi halde bit 0 destekleniyor, bit 1 açık.
+    // Returns -1 if it could not be read, otherwise bit 0 = supported, bit 1 = enabled.
     public static int SchedulingCaps() {
         for (int i = 1; i <= 8; i++) {
             var o = new OpenAdapter { Name = @"\\.\DISPLAY" + i };
@@ -115,9 +144,9 @@ public static class OptimizerGpu {
     $caps -ge 0 -and ($caps -band 2) -ne 0
 }
 
-# --- Hedef işlemleri -------------------------------------------------------
+# --- Targets ----------------------------------------------------------------
 
-# Bir hedefin şu anki durumunu, geri yüklenebilecek biçimde döndürür.
+# Returns the current state of a target in a form that can be restored.
 function Read-Target($Target) {
     switch ($Target.Kind) {
         'Reg' {
@@ -144,7 +173,7 @@ function Read-Target($Target) {
     }
 }
 
-# Kaydedilmiş veya istenen bir durumu sisteme yazar.
+# Writes a saved or wanted state to the system.
 function Write-Target($State) {
     switch ($State.Kind) {
         'Reg' {
@@ -173,7 +202,7 @@ function Restore-Target($State) {
     }
     $now = Read-Target $State
     if ($now.Existed -ne $State.Existed -or [string]$now.Value -ne [string]$State.Value) {
-        throw "Eski değer geri yüklenemedi: $(Get-TargetLabel $State)"
+        throw "$(T 'The previous value could not be restored' 'Eski değer geri yüklenemedi'): $(Get-TargetLabel $State)"
     }
 }
 
@@ -186,28 +215,34 @@ function Test-Target($Target) {
 
 function Get-TargetLabel($Target) {
     switch ($Target.Kind) {
-        'Reg' { if ($Target.Name) { $Target.Name } else { '(varsayılan)' } }
-        'Plan' { 'Etkin güç planı' }
-        'PowerIndex' { 'USB seçmeli askıya alma' }
+        'Reg' {
+            if ($Target.Path -like '*\Services\*') { "$(Split-Path $Target.Path -Leaf) $(T 'startup type' 'başlangıç türü')" }
+            elseif ($Target.Name) { $Target.Name } else { T '(default)' '(varsayılan)' }
+        }
+        'Plan' { T 'Active power plan' 'Etkin güç planı' }
+        'PowerIndex' { T 'USB selective suspend' 'USB seçmeli askıya alma' }
     }
 }
 
 function Format-TargetValue($Target, $Value, $Existed = $true) {
-    if (-not $Existed) { return '(ayarlanmamış)' }
+    if (-not $Existed) { return (T '(not set)' '(ayarlanmamış)') }
     if ($Target.Kind -eq 'Plan') {
         $names = @{
-            '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' = 'Yüksek performans'
-            '381b4222-f694-41f0-9685-ff5bb260df2e' = 'Dengeli'
-            'a1841308-3541-4fab-bc81-f71556f20b4a' = 'Güç tasarrufu'
+            '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' = T 'High performance' 'Yüksek performans'
+            '381b4222-f694-41f0-9685-ff5bb260df2e' = T 'Balanced' 'Dengeli'
+            'a1841308-3541-4fab-bc81-f71556f20b4a' = T 'Power saver' 'Güç tasarrufu'
         }
-        if ($names[$Value]) { return $names[$Value] } else { return "Özel plan ($Value)" }
+        if ($names[$Value]) { return $names[$Value] } else { return "$(T 'Custom plan' 'Özel plan') ($Value)" }
     }
-    if ($Target.Kind -eq 'PowerIndex') { if ([int]$Value -eq 0) { return 'Kapalı' } else { return 'Açık' } }
-    if ([string]$Value -eq '') { return '(boş)' }
+    if ($Target.Kind -eq 'PowerIndex') { if ([int]$Value -eq 0) { return (T 'Off' 'Kapalı') } else { return (T 'On' 'Açık') } }
+    if ($Target.Path -like '*\Services\*') {
+        switch ([int]$Value) { 2 { return (T 'Automatic' 'Otomatik') } 3 { return (T 'Manual' 'El ile') } 4 { return (T 'Disabled' 'Devre dışı') } }
+    }
+    if ([string]$Value -eq '') { return (T '(empty)' '(boş)') }
     [string]$Value
 }
 
-# --- Yedek dosyası ---------------------------------------------------------
+# --- Backup file ------------------------------------------------------------
 
 function Get-BackupPath { Join-Path $script:BackupDir 'backup.json' }
 
@@ -233,7 +268,7 @@ function Save-Backup($Data) {
     Move-Item -LiteralPath $temp -Destination $path -Force
 }
 
-# --- Ayar işlemleri --------------------------------------------------------
+# --- Settings ---------------------------------------------------------------
 
 function Test-Setting($Setting) {
     foreach ($t in $Setting.Targets) { if (-not (Test-Target $t)) { return $false } }
@@ -257,10 +292,10 @@ function Invoke-Setting($Setting) {
     $saved = @($backup[$Setting.Id] | Where-Object { $_ })
     $known = @($saved | ForEach-Object { Get-TargetKey $_ })
 
-    # İlk değer korunur: aynı hedefin yedeği varsa üzerine yazılmaz.
+    # The first value is kept: an existing backup of the same target is never overwritten.
     foreach ($t in $Setting.Targets) {
         $now = Read-Target $t
-        if ($now.Kind -eq 'PowerIndex' -and -not $now.Existed) { throw 'Bu güç planında USB ayarı bulunamadı.' }
+        if ($now.Kind -eq 'PowerIndex' -and -not $now.Existed) { throw (T 'This power plan has no USB setting.' 'Bu güç planında USB ayarı bulunamadı.') }
         if ($known -notcontains (Get-TargetKey $now)) { $saved += [pscustomobject]$now }
     }
     $backup[$Setting.Id] = $saved
@@ -271,7 +306,7 @@ function Invoke-Setting($Setting) {
         $want.Value = $t.Value
         if ($t.Kind -eq 'Reg') { $want.Type = $t.Type }
         Write-Target $want
-        if (-not (Test-Target $t)) { throw "Değer yazılamadı: $(Get-TargetLabel $t)" }
+        if (-not (Test-Target $t)) { throw "$(T 'The value could not be written' 'Değer yazılamadı'): $(Get-TargetLabel $t)" }
     }
     Invoke-AfterHook $Setting
 }
@@ -285,7 +320,7 @@ function Undo-Setting($Setting) {
     Save-Backup $backup
 }
 
-# Fare değerlerini oturumu kapatmadan etkinleştirir.
+# Applies the mouse values without signing out.
 function Update-MouseParameters {
     if (-not ('OptimizerNative' -as [type])) {
         Add-Type -TypeDefinition @'
@@ -308,12 +343,12 @@ function Test-Administrator {
 }
 
 function New-SafetyRestorePoint {
-    Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop   # Format sonrası genellikle kapalıdır
-    Checkpoint-Computer -Description 'CS2 FACEIT Optimizer' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningVariable warn -WarningAction SilentlyContinue
-    if ($warn) { throw 'Windows yeni nokta oluşturmadı; son 24 saat içinde zaten bir nokta oluşturulmuş olabilir.' }
+    Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop   # Usually off on a fresh install
+    Checkpoint-Computer -Description 'Fresh Windows Setup' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningVariable warn -WarningAction SilentlyContinue
+    if ($warn) { throw (T 'Windows did not create a new point; one may already have been created in the last 24 hours.' 'Windows yeni nokta oluşturmadı; son 24 saat içinde zaten bir nokta oluşturulmuş olabilir.') }
 }
 
-# --- Uygulama kaldırma ve program kurma ------------------------------------
+# --- Removing apps and installing programs ----------------------------------
 
 function Get-RemovedPath { Join-Path $script:BackupDir 'removed-apps.json' }
 
@@ -335,10 +370,10 @@ function Remove-StoreApp($App) {
     [void][IO.Directory]::CreateDirectory($script:BackupDir)
     [IO.File]::WriteAllText((Get-RemovedPath), (ConvertTo-Json @($log)))
     foreach ($p in $packages) { Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop }
-    if (Get-AppxPackage -Name $App.Id) { throw 'Windows uygulamayı kaldırmadı.' }
+    if (Get-AppxPackage -Name $App.Id) { throw (T 'Windows did not remove the app.' 'Windows uygulamayı kaldırmadı.') }
 }
 
-# Windows'un "Yüklü uygulamalar" listesinin dayandığı kayıtlar
+# The records behind the Windows list of installed apps
 function Get-InstalledProgramNames {
     foreach ($hive in [Microsoft.Win32.Registry]::LocalMachine, [Microsoft.Win32.Registry]::CurrentUser) {
         foreach ($path in 'Software\Microsoft\Windows\CurrentVersion\Uninstall', 'Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
@@ -353,85 +388,75 @@ function Get-InstalledProgramNames {
     }
 }
 
-# Büyük/küçük harf duyarlı eşleşme bilinçlidir: Türkçe Windows'ta "FACEIT" ile "faceit" eşleşmez.
+# Case-sensitive on purpose: on Turkish Windows, "I" and "i" do not match when case is ignored.
 function Test-ProgramInstalled($Program, $Names) { @($Names) -cmatch $Program.Match | Select-Object -First 1 | ForEach-Object { return $true } }
 
 function Get-InstallCommand($Programs) {
-    (@($Programs | ForEach-Object { "winget install --id $($_.Id) --exact --source winget" }) + 'echo.' + 'echo Bitti. Bu pencereyi kapatabilirsin.') -join ' & '
+    (@($Programs | ForEach-Object { "winget install --id $($_.Id) --exact --source winget" }) + 'echo.' + "echo $(T 'Done. You can close this window.' 'Bitti. Bu pencereyi kapatabilirsin.')") -join ' & '
 }
 
-# --- Salt okunur kontroller ------------------------------------------------
+# --- Read-only checks -------------------------------------------------------
 
 function New-Check($Title, $State, $Detail) { [pscustomobject]@{ Title = $Title; State = $State; Detail = $Detail } }
 
-function Get-FaceitChecks {
-    $sb = (Read-Target @{ Kind = 'Reg'; Path = 'HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State'; Name = 'UEFISecureBootEnabled' })
-    if (-not $sb.Existed) { New-Check 'Secure Boot' 'Unknown' 'Okunamadı. Sistem eski BIOS (Legacy) modunda olabilir.' }
-    elseif ($sb.Value -eq 1) { New-Check 'Secure Boot' 'Ok' 'Açık.' }
-    else { New-Check 'Secure Boot' 'Bad' 'Kapalı. BIOS ayarlarından açılır.' }
+function Get-SecurityChecks {
+    $unread = T 'Could not be read.' 'Okunamadı.'
+    $running = T 'Running.' 'Çalışıyor.'
+    $sb = Read-Target @{ Kind = 'Reg'; Path = 'HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State'; Name = 'UEFISecureBootEnabled' }
+    if (-not $sb.Existed) { New-Check 'Secure Boot' 'Unknown' (T 'Could not be read. The PC may use legacy BIOS mode.' 'Okunamadı. Sistem eski BIOS (Legacy) modunda olabilir.') }
+    elseif ($sb.Value -eq 1) { New-Check 'Secure Boot' 'Ok' (T 'On.' 'Açık.') }
+    else { New-Check 'Secure Boot' 'Bad' (T 'Off. It is turned on in the BIOS.' 'Kapalı. BIOS ayarlarından açılır.') }
 
     $tpm = @(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='SecurityDevices'" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'TPM|Trusted Platform|Güvenilir Platform' })
-    if ($tpm) { New-Check 'TPM' 'Ok' $tpm[0].Name } else { New-Check 'TPM' 'Bad' 'Bulunamadı. BIOS''ta fTPM (AMD) veya PTT (Intel) seçeneğini kontrol et.' }
+    if ($tpm) { New-Check 'TPM' 'Ok' $tpm[0].Name } else { New-Check 'TPM' 'Bad' (T 'Not found. Check the fTPM (AMD) or PTT (Intel) option in the BIOS.' 'Bulunamadı. BIOS''ta fTPM (AMD) veya PTT (Intel) seçeneğini kontrol et.') }
 
+    $title = T 'Memory integrity' 'Bellek bütünlüğü'
     $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
-    if (-not $dg) {
-        New-Check 'Sanallaştırma tabanlı güvenlik (VBS)' 'Unknown' 'Okunamadı.'
-        New-Check 'Bellek bütünlüğü (HVCI)' 'Unknown' 'Okunamadı.'
-    } else {
-        if ($dg.VirtualizationBasedSecurityStatus -eq 2) { New-Check 'Sanallaştırma tabanlı güvenlik (VBS)' 'Ok' 'Çalışıyor.' }
-        else { New-Check 'Sanallaştırma tabanlı güvenlik (VBS)' 'Bad' 'Çalışmıyor. BIOS''ta sanallaştırma (SVM / VT-x) açık olmalı.' }
-        if ($dg.SecurityServicesRunning -contains 2) { New-Check 'Bellek bütünlüğü (HVCI)' 'Ok' 'Çalışıyor.' }
-        else { New-Check 'Bellek bütünlüğü (HVCI)' 'Bad' 'Çalışmıyor. Windows Güvenliği > Cihaz güvenliği > Çekirdek yalıtımı bölümünden açılır.' }
-        if ($dg.AvailableSecurityProperties -contains 3) { New-Check 'DMA koruması (IOMMU)' 'Ok' 'Kullanılabilir.' }
-        else { New-Check 'DMA koruması (IOMMU)' 'Bad' 'Görünmüyor. BIOS''ta IOMMU / VT-d seçeneğini kontrol et.' }
-    }
+    if (-not $dg) { New-Check $title 'Unknown' $unread }
+    elseif ($dg.SecurityServicesRunning -contains 2) { New-Check $title 'Ok' $running }
+    else { New-Check $title 'Bad' (T 'Not running. Turn it on in Windows Security > Device security > Core isolation.' 'Çalışmıyor. Windows Güvenliği > Cihaz güvenliği > Çekirdek yalıtımı bölümünden açılır.') }
 
     $mp = Get-MpComputerStatus -ErrorAction SilentlyContinue
-    if ($mp -and $mp.RealTimeProtectionEnabled) { New-Check 'Microsoft Defender' 'Ok' 'Gerçek zamanlı koruma açık.' }
-    else { New-Check 'Microsoft Defender' 'Unknown' 'Gerçek zamanlı koruma açık görünmüyor. Başka bir antivirüs kullanıyorsan bu normaldir.' }
-
-    $svc = @(Get-Service -Name 'FACEIT', 'FACEITService' -ErrorAction SilentlyContinue)
-    if (-not $svc) { New-Check 'FACEIT Anti-Cheat' 'Unknown' 'Kurulu görünmüyor.' }
-    elseif ($svc.Status -contains 'Running') { New-Check 'FACEIT Anti-Cheat' 'Ok' 'Kurulu ve çalışıyor.' }
-    else { New-Check 'FACEIT Anti-Cheat' 'Unknown' 'Kurulu ama şu an çalışmıyor.' }
+    if ($mp -and $mp.RealTimeProtectionEnabled) { New-Check 'Microsoft Defender' 'Ok' (T 'Real-time protection is on.' 'Gerçek zamanlı koruma açık.') }
+    else { New-Check 'Microsoft Defender' 'Unknown' (T 'Real-time protection does not appear to be on. This is normal if you use another antivirus.' 'Gerçek zamanlı koruma açık görünmüyor. Başka bir antivirüs kullanıyorsan bu normaldir.') }
 }
 
 function Get-SystemChecks {
     $cpu = @(Get-CimInstance Win32_Processor)[0]
-    New-Check 'İşlemci' 'Info' ('{0} ({1} çekirdek)' -f $cpu.Name.Trim(), $cpu.NumberOfCores)
+    New-Check (T 'Processor' 'İşlemci') 'Info' ('{0} ({1} {2})' -f $cpu.Name.Trim(), $cpu.NumberOfCores, (T 'cores' 'çekirdek'))
 
     foreach ($g in Get-CimInstance Win32_VideoController | Where-Object { $_.CurrentRefreshRate }) {
-        New-Check 'Ekran kartı' 'Info' $g.Name
+        New-Check (T 'Graphics card' 'Ekran kartı') 'Info' $g.Name
+        $title = T 'Refresh rate' 'Yenileme hızı'
         if ($g.MaxRefreshRate -gt $g.CurrentRefreshRate + 1) {
-            New-Check 'Yenileme hızı' 'Bad' ('{0} Hz kullanılıyor, {1} Hz destekleniyor. Ekran ayarlarından yükselt.' -f $g.CurrentRefreshRate, $g.MaxRefreshRate)
-        } else { New-Check 'Yenileme hızı' 'Ok' ('{0} Hz' -f $g.CurrentRefreshRate) }
+            New-Check $title 'Bad' ((T 'Using {0} Hz, {1} Hz is supported. Raise it in Display settings.' '{0} Hz kullanılıyor, {1} Hz destekleniyor. Ekran ayarlarından yükselt.') -f $g.CurrentRefreshRate, $g.MaxRefreshRate)
+        } else { New-Check $title 'Ok' ('{0} Hz' -f $g.CurrentRefreshRate) }
     }
 
     $smi = Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'
     if (Test-Path -LiteralPath $smi) {
         $text = (& $smi -q -d MEMORY) -join "`n"
         if ($text -match '(?s)BAR1 Memory Usage\s+Total\s+:\s+(\d+) MiB') {
-            if ([int]$Matches[1] -gt 256) { New-Check 'Resizable BAR' 'Ok' 'Açık.' }
-            else { New-Check 'Resizable BAR' 'Unknown' 'Kapalı görünüyor. Donanımın destekliyorsa BIOS''tan açılır.' }
+            if ([int]$Matches[1] -gt 256) { New-Check 'Resizable BAR' 'Ok' (T 'On.' 'Açık.') }
+            else { New-Check 'Resizable BAR' 'Unknown' (T 'Appears to be off. If your hardware supports it, it is turned on in the BIOS.' 'Kapalı görünüyor. Donanımın destekliyorsa BIOS''tan açılır.') }
         }
     }
 
     $os = Get-CimInstance Win32_OperatingSystem
     $total = $os.TotalVisibleMemorySize / 1MB; $free = $os.FreePhysicalMemory / 1MB
-    $state = if ($free -lt 4) { 'Bad' } else { 'Ok' }
-    $note = if ($free -lt 4) { ' Oyundan önce aşağıdaki uygulamalardan kullanmadıklarını kapat.' } else { '' }
-    New-Check 'Boş bellek' $state ('{0:N1} / {1:N1} GB boş.{2}' -f $free, $total, $note)
+    $low = $free -lt 4
+    $note = if ($low) { ' ' + (T 'Close the apps below that you are not using.' 'Aşağıdaki uygulamalardan kullanmadıklarını kapat.') } else { '' }
+    New-Check (T 'Free memory' 'Boş bellek') $(if ($low) { 'Bad' } else { 'Ok' }) ((T '{0:N1} of {1:N1} GB free.' '{0:N1} / {1:N1} GB boş.') -f $free, $total + $note)
 
     $ram = @(Get-CimInstance Win32_PhysicalMemory)
     if ($ram) {
         $speed = ($ram | Measure-Object ConfiguredClockSpeed -Minimum).Minimum
-        New-Check 'Bellek hızı' 'Info' ('{0} MHz, {1} modül. Kutusunda yazan hızdan düşükse BIOS''ta XMP / EXPO aç.' -f $speed, $ram.Count)
+        New-Check (T 'Memory speed' 'Bellek hızı') 'Info' ((T '{0} MHz, {1} module(s). If the box says a higher speed, turn on XMP / EXPO in the BIOS.' '{0} MHz, {1} modül. Kutusunda yazan hızdan düşükse BIOS''ta XMP / EXPO aç.') -f $speed, $ram.Count)
     }
 
     $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'"
     $pct = 100 * $disk.FreeSpace / $disk.Size
-    $state = if ($pct -lt 10) { 'Bad' } else { 'Ok' }
-    New-Check "Boş alan ($env:SystemDrive)" $state ('{0:N0} GB (%{1:N0})' -f ($disk.FreeSpace / 1GB), $pct)
+    New-Check "$(T 'Free space' 'Boş alan') ($env:SystemDrive)" $(if ($pct -lt 10) { 'Bad' } else { 'Ok' }) ((T '{0:N0} GB ({1:N0}%)' '{0:N0} GB (%{1:N0})') -f ($disk.FreeSpace / 1GB), $pct)
 }
 
 function Get-TopMemoryApps($Count = 8) {
