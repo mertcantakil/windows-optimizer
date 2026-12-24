@@ -242,25 +242,25 @@ function Get-RemovableCatalog {
     )
 }
 
-# Kimlikler winget deposundakilerle birebir aynıdır.
+# Kimlikler winget deposundakilerle birebir aynıdır. Match, Windows'un kurulu programlar kaydındaki ada uyan ifadedir.
 function Get-ProgramCatalog {
     @(
-        @{ Id = 'Microsoft.VCRedist.2015+.x64'; Title = 'Visual C++ (x64)'; Recommended = $true; Info = 'Birçok oyun ve program için gerekir.' }
-        @{ Id = 'Microsoft.VCRedist.2015+.x86'; Title = 'Visual C++ (x86)'; Recommended = $true; Info = '32 bit oyun ve programlar için gerekir.' }
-        @{ Id = 'Valve.Steam'; Title = 'Steam'; Recommended = $true; Info = 'CS2 için gerekir.' }
-        @{ Id = 'FACEITLTD.FACEITClient'; Title = 'FACEIT'; Recommended = $true; Info = 'FACEIT istemcisi.' }
-        @{ Id = 'FACEITLTD.FACEITAC'; Title = 'FACEIT Anti-Cheat'; Recommended = $true; Info = 'Kurulumdan sonra yeniden başlatma gerekir. Önce FACEIT kontrolü sayfasına bak.' }
-        @{ Id = 'Discord.Discord'; Title = 'Discord'; Recommended = $true; Info = 'Sesli sohbet.' }
-        @{ Id = '7zip.7zip'; Title = '7-Zip'; Recommended = $true; Info = 'Arşiv açma programı.' }
-        @{ Id = 'Google.Chrome'; Title = 'Google Chrome'; Recommended = $false; Info = 'Tarayıcı.' }
-        @{ Id = 'Brave.Brave'; Title = 'Brave'; Recommended = $false; Info = 'Tarayıcı.' }
-        @{ Id = 'Mozilla.Firefox'; Title = 'Firefox'; Recommended = $false; Info = 'Tarayıcı.' }
-        @{ Id = 'Spotify.Spotify'; Title = 'Spotify'; Recommended = $false; Info = 'Yönetici olarak açıkken kurulmayabilir.' }
-        @{ Id = 'OBSProject.OBSStudio'; Title = 'OBS Studio'; Recommended = $false; Info = 'Yayın ve ekran kaydı.' }
-        @{ Id = 'VideoLAN.VLC'; Title = 'VLC'; Recommended = $false; Info = 'Video oynatıcı.' }
-        @{ Id = 'Notepad++.Notepad++'; Title = 'Notepad++'; Recommended = $false; Info = 'Metin düzenleyici.' }
-        @{ Id = 'SteelSeries.GG'; Title = 'SteelSeries GG'; Recommended = $false; Info = 'SteelSeries donanımı için.' }
-        @{ Id = 'Logitech.GHUB'; Title = 'Logitech G HUB'; Recommended = $false; Info = 'Logitech donanımı için.' }
-        @{ Id = 'EpicGames.EpicGamesLauncher'; Title = 'Epic Games'; Recommended = $false; Info = 'Oyun başlatıcı.' }
+        @{ Id = 'Microsoft.VCRedist.2015+.x64'; Match = '^Microsoft Visual C\+\+ (v14|2015-20\d\d) Redistributable \(x64\)'; Title = 'Visual C++ (x64)'; Recommended = $true; Info = 'Birçok oyun ve program için gerekir.' }
+        @{ Id = 'Microsoft.VCRedist.2015+.x86'; Match = '^Microsoft Visual C\+\+ (v14|2015-20\d\d) Redistributable \(x86\)'; Title = 'Visual C++ (x86)'; Recommended = $true; Info = '32 bit oyun ve programlar için gerekir.' }
+        @{ Id = 'Valve.Steam'; Match = '^Steam$'; Title = 'Steam'; Recommended = $true; Info = 'CS2 için gerekir.' }
+        @{ Id = 'FACEITLTD.FACEITClient'; Match = '^FACEIT(?! Anti)'; Title = 'FACEIT'; Recommended = $true; Info = 'FACEIT istemcisi.' }
+        @{ Id = 'FACEITLTD.FACEITAC'; Match = '^FACEIT Anti-Cheat'; Title = 'FACEIT Anti-Cheat'; Recommended = $true; Info = 'Kurulumdan sonra yeniden başlatma gerekir. Önce FACEIT kontrolü sayfasına bak.' }
+        @{ Id = 'Discord.Discord'; Match = '^Discord$'; Title = 'Discord'; Recommended = $true; Info = 'Sesli sohbet.' }
+        @{ Id = '7zip.7zip'; Match = '^7-Zip'; Title = '7-Zip'; Recommended = $true; Info = 'Arşiv açma programı.' }
+        @{ Id = 'Google.Chrome'; Match = '^Google Chrome$'; Title = 'Google Chrome'; Recommended = $false; Info = 'Tarayıcı.' }
+        @{ Id = 'Brave.Brave'; Match = '^Brave$'; Title = 'Brave'; Recommended = $false; Info = 'Tarayıcı.' }
+        @{ Id = 'Mozilla.Firefox'; Match = '^Mozilla Firefox'; Title = 'Firefox'; Recommended = $false; Info = 'Tarayıcı.' }
+        @{ Id = 'Spotify.Spotify'; Match = '^Spotify$'; Title = 'Spotify'; Recommended = $false; Info = 'Yönetici olarak açıkken kurulmayabilir.' }
+        @{ Id = 'OBSProject.OBSStudio'; Match = '^OBS Studio'; Title = 'OBS Studio'; Recommended = $false; Info = 'Yayın ve ekran kaydı.' }
+        @{ Id = 'VideoLAN.VLC'; Match = '^VLC media player'; Title = 'VLC'; Recommended = $false; Info = 'Video oynatıcı.' }
+        @{ Id = 'Notepad++.Notepad++'; Match = '^Notepad\+\+'; Title = 'Notepad++'; Recommended = $false; Info = 'Metin düzenleyici.' }
+        @{ Id = 'SteelSeries.GG'; Match = '^SteelSeries GG'; Title = 'SteelSeries GG'; Recommended = $false; Info = 'SteelSeries donanımı için.' }
+        @{ Id = 'Logitech.GHUB'; Match = '^Logitech G HUB'; Title = 'Logitech G HUB'; Recommended = $false; Info = 'Logitech donanımı için.' }
+        @{ Id = 'EpicGames.EpicGamesLauncher'; Match = '^Epic Games Launcher'; Title = 'Epic Games'; Recommended = $false; Info = 'Oyun başlatıcı.' }
     )
 }

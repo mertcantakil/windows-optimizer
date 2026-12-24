@@ -68,6 +68,10 @@ try {
         Assert 'Yalnızca seçilen kaldırıldı' ($store.Count -eq 1 -and $store.ContainsKey('Microsoft.Todos'))
         Assert 'Kaldırılan kaydedildi' (@(Get-RemovedApps).Count -eq 1 -and @(Get-RemovedApps)[0].Family -eq 'Copilot_test')
     }
+    $names = 'Steam', 'Steamworks SDK', 'FACEIT Anti-Cheat', 'Brave', 'Microsoft Visual C++ v14 Redistributable (x64) - 14.51.36247', 'Microsoft Visual C++ 2022 X86 Minimum Runtime - 14.51'
+    $found = @($programs | Where-Object { Test-ProgramInstalled $_ $names } | ForEach-Object { $_.Id }) -join ','
+    Assert 'Kurulu programlar doğru algılanıyor' ($found -ceq 'Microsoft.VCRedist.2015+.x64,Valve.Steam,FACEITLTD.FACEITAC,Brave.Brave')
+    Assert 'Kurulu program yoksa hiçbiri kurulu görünmüyor' (-not ($programs | Where-Object { Test-ProgramInstalled $_ @() }))
     $install = Get-InstallCommand @(@{ Id = 'Valve.Steam' }, @{ Id = '7zip.7zip' })
     Assert 'Kurulum komutu doğru' ($install -like 'winget install --id Valve.Steam --exact --source winget & winget install --id 7zip.7zip *')
     $ui.NavSettings.IsChecked = $true

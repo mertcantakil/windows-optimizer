@@ -139,7 +139,7 @@ $pending = $null
 
 $pages = @{
     Settings = @('Ayarlar', 'Ayarlı: bu ayar sende zaten yapılmış. Ayarlanmadı: istersen seçip uygulayabilirsin. Onaylamadan hiçbir şey değişmez.')
-    Apps     = @('Uygulama kaldır', 'Windows ile gelen, kullanmadığın uygulamaları seç. Yalnızca senin hesabından kaldırılır, Microsoft Store''dan yeniden kurulabilir. Uygulamanın kendi verileri silinir.')
+    Apps     = @('Uygulama kaldır', 'Bunları Windows kendisi kurmuş olabilir; hiç açmasan da bilgisayarında dururlar. Kullanmadıklarını seç. Yalnızca senin hesabından kaldırılır, Microsoft Store''dan yeniden kurulabilir. Uygulamanın kendi verileri silinir.')
     Install  = @('Program kur', 'Seçtiklerin Windows''un paket yöneticisi winget ile, ayrı bir pencerede kurulur. Lisans soruları çıkarsa o pencerede sen yanıtlarsın.')
     Faceit   = @('FACEIT kontrolü', 'FACEIT Anti-Cheat bu Windows korumalarını isteyebilir. Bu sayfa yalnızca okur; hiçbirini değiştirmez.')
     System   = @('Sistem', 'Oyun performansını etkileyen donanım ve bellek durumu.')
@@ -251,9 +251,13 @@ function Show-SettingsPage {
 
 function Show-AppsPage {
     $installed = Get-InstalledStoreApps
+    $start = @(Get-StartApps)
     $script:apps = @(Get-RemovableCatalog | Where-Object { $installed[$_.Id] })
     foreach ($a in $apps) {
-        Add-PickCard $a $a.Info @($(if ($a.Recommended) { 'Önerilen' } else { 'Kullanmıyorsan kaldırabilirsin' })) 'Kurulu' '#A9B0BA' $true
+        $family = $installed[$a.Id].PackageFamilyName
+        $entry = @($start | Where-Object { $_.AppID -like "$family!*" })
+        $where = if ($entry) { "Başlat'taki adı: $($entry[0].Name)" } else { 'Başlat menüsünde görünmez' }
+        Add-PickCard $a $a.Info @($(if ($a.Recommended) { 'Önerilen' } else { 'Kullanmıyorsan kaldırabilirsin' }), $where) 'Bilgisayarında var' '#A9B0BA' $true
     }
     if (-not $apps) { [void]$ui.PageContent.Children.Add((New-Text 'Listedeki uygulamaların hiçbiri kurulu değil.' 14 '#C3C9D1')) }
 
@@ -274,7 +278,12 @@ function Show-AppsPage {
 }
 
 function Show-InstallPage {
-    foreach ($p in $programs) { Add-PickCard $p $p.Info @($(if ($p.Recommended) { 'Önerilen' } else { 'İsteğe bağlı' })) $null $null $true }
+    $names = @(Get-InstalledProgramNames)
+    foreach ($p in $programs) {
+        $has = [bool](Test-ProgramInstalled $p $names)
+        $state = if ($has) { 'Kurulu', '#6CCB8B' } else { 'Kurulu değil', '#A9B0BA' }
+        Add-PickCard $p $p.Info @($(if ($p.Recommended) { 'Önerilen' } else { 'İsteğe bağlı' })) $state[0] $state[1] (-not $has)
+    }
     Add-Heading 'Sürücüler'
     [void]$ui.PageContent.Children.Add((New-Text 'Ekran kartı ve anakart sürücüsünü üreticinin kendi sitesinden kur.' 14 '#C3C9D1'))
     $row = New-Object Windows.Controls.WrapPanel

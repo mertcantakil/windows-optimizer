@@ -338,6 +338,24 @@ function Remove-StoreApp($App) {
     if (Get-AppxPackage -Name $App.Id) { throw 'Windows uygulamayı kaldırmadı.' }
 }
 
+# Windows'un "Yüklü uygulamalar" listesinin dayandığı kayıtlar
+function Get-InstalledProgramNames {
+    foreach ($hive in [Microsoft.Win32.Registry]::LocalMachine, [Microsoft.Win32.Registry]::CurrentUser) {
+        foreach ($path in 'Software\Microsoft\Windows\CurrentVersion\Uninstall', 'Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+            $root = $hive.OpenSubKey($path)
+            if (-not $root) { continue }
+            foreach ($sub in $root.GetSubKeyNames()) {
+                $key = $root.OpenSubKey($sub)
+                if ($key) { $name = $key.GetValue('DisplayName'); $key.Close(); if ($name) { [string]$name } }
+            }
+            $root.Close()
+        }
+    }
+}
+
+# Büyük/küçük harf duyarlı eşleşme bilinçlidir: Türkçe Windows'ta "FACEIT" ile "faceit" eşleşmez.
+function Test-ProgramInstalled($Program, $Names) { @($Names) -cmatch $Program.Match | Select-Object -First 1 | ForEach-Object { return $true } }
+
 function Get-InstallCommand($Programs) {
     (@($Programs | ForEach-Object { "winget install --id $($_.Id) --exact --source winget" }) + 'echo.' + 'echo Bitti. Bu pencereyi kapatabilirsin.') -join ' & '
 }

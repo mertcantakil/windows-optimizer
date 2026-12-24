@@ -106,7 +106,7 @@ Yalnızca senin hesabından kaldırılır ve uygulamanın verileri silinir. Geri
 - **Önerilenler:** Visual C++ (x64), Visual C++ (x86), Steam, FACEIT, FACEIT Anti-Cheat, Discord, 7-Zip
 - **İsteğe bağlı:** Google Chrome, Brave, Firefox, Spotify, OBS Studio, VLC, Notepad++, SteelSeries GG, Logitech G HUB, Epic Games
 
-Programlar Windows'un paket yöneticisi `winget` ile ayrı bir pencerede kurulur.
+Programlar Windows'un paket yöneticisi `winget` ile ayrı bir pencerede kurulur. Zaten kurulu olanlar "Kurulu" görünür ve seçilemez.
 
 ## Diğer sayfalar
 
