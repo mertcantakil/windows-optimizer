@@ -71,7 +71,12 @@ try {
     Assert 'Ticking an advanced setting shows its warning first' ($ui.Overlay.Visibility -eq 'Visible' -and $ui.OverlayText.Text.Contains($english['uac-prompt'].Risk) -and -not $selected['uac-prompt'] -and -not $check.IsChecked)
     Save-Snapshot 'en-warning'
     Click $ui.CancelButton
+    Assert 'Cancel closes only the warning, not the app' ($ui.Overlay.Visibility -eq 'Collapsed' -and -not $ui.CancelButton.IsCancel -and $window.IsVisible)
     Assert 'Cancelling the warning leaves it unselected' (-not $selected['uac-prompt'] -and -not $check.IsChecked -and -not $ui.PreviewButton.IsEnabled)
+    $check.IsChecked = $true
+    $key = New-Object Windows.Input.KeyEventArgs ([Windows.Input.Keyboard]::PrimaryDevice), ([Windows.PresentationSource]::FromVisual($window)), 0, 'Escape'
+    $key.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent; $window.RaiseEvent($key)
+    Assert 'Escape closes only the warning' ($ui.Overlay.Visibility -eq 'Collapsed' -and $window.IsVisible -and -not $selected['uac-prompt'])
     $check.IsChecked = $true; Click $ui.ConfirmButton
     Assert 'Accepting the warning selects it without applying' ($selected['uac-prompt'] -and $check.IsChecked -and $ui.PreviewButton.IsEnabled -and -not (Test-Path (Get-BackupPath)))
     $check.IsChecked = $false

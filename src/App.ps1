@@ -118,7 +118,7 @@ if ($UserSid -and $UserSid -ne $currentSid) {
         <DockPanel>
           <TextBlock x:Name="OverlayTitle" DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button x:Name="CancelButton" IsCancel="True"/>
+            <Button x:Name="CancelButton"/>
             <Button x:Name="ConfirmButton" Style="{StaticResource Primary}" Margin="10,0,0,0"/>
           </StackPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="OverlayText" TextWrapping="Wrap" LineHeight="22"/></ScrollViewer>
@@ -495,6 +495,10 @@ $ui.UndoAllButton.Add_Click({
     Start-Undo $items
 })
 $ui.CancelButton.Add_Click({ Hide-Overlay })
+# Not IsCancel on the button: in a dialog window that would close the whole app.
+$window.Add_PreviewKeyDown({ param($src, $e)
+    if ($e.Key -eq 'Escape' -and $ui.Overlay.Visibility -eq 'Visible') { Hide-Overlay; $e.Handled = $true }
+})
 $ui.ConfirmButton.Add_Click({ Complete-Pending })
 $ui.AdminButton.Add_Click({
     $arguments = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "{0}" -UserSid {1}' -f $PSCommandPath, $currentSid
