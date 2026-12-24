@@ -45,6 +45,8 @@ try {
         $ui["Nav$p"].IsChecked = $true   # sayfayı menüden açar
         $error1 = @($ui.PageContent.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] -and $_.Text -like 'Bu sayfa*' })
         Assert "Sayfa yükleniyor: $p" ($ui.PageContent.Children.Count -gt 2 -and -not $error1)
+        $cards = @($ui.PageContent.Children | Where-Object { $_ -is [Windows.Controls.Border] -and $_.Child -is [Windows.Controls.StackPanel] -and $_.Child.Children[0] -is [Windows.Controls.TextBlock] })
+        if ($p -eq 'Tips') { Assert 'CS2 önerileri tam metin gösteriyor' ($cards.Count -eq 6 -and -not ($cards | Where-Object { $_.Child.Children[0].Text.Length -lt 5 -or $_.Child.Children[1].Text.Length -lt 30 })) }
         Save-Snapshot $p.ToLower()
     }
 

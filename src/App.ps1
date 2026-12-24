@@ -132,7 +132,7 @@ $selected = @{}
 $pending = $null
 
 $pages = @{
-    Settings = @('Ayarlar', 'Uygulamak istediklerini seç. Onaylamadan hiçbir şey değişmez ve eski değerler yedeklenir.')
+    Settings = @('Ayarlar', 'Ayarlı: bu ayar sende zaten yapılmış. Ayarlanmadı: istersen seçip uygulayabilirsin. Onaylamadan hiçbir şey değişmez.')
     Faceit   = @('FACEIT kontrolü', 'FACEIT Anti-Cheat bu Windows korumalarını isteyebilir. Bu sayfa yalnızca okur; hiçbirini değiştirmez.')
     System   = @('Sistem', 'Oyun performansını etkileyen donanım ve bellek durumu.')
     Tips     = @('CS2 önerileri', 'Bunları oyunun içinden kendin ayarlarsın. Uygulama CS2 dosyalarına dokunmaz.')
@@ -177,7 +177,7 @@ function Show-SettingsPage {
         $side = New-Object Windows.Controls.StackPanel
         $side.Margin = '16,0,0,0'; $side.MinWidth = 90
         [Windows.Controls.DockPanel]::SetDock($side, 'Right')
-        $state = if ($problem) { 'Desteklenmiyor', '#A9B0BA' } elseif ($ok) { 'Uygun', '#6CCB8B' } elseif ($locked) { 'Yönetici gerekli', '#A9B0BA' } else { 'Değişebilir', '#F0A43A' }
+        $state = if ($problem) { 'Desteklenmiyor', '#A9B0BA' } elseif ($ok) { 'Ayarlı', '#6CCB8B' } elseif ($locked) { 'Yönetici gerekli', '#A9B0BA' } elseif ($s.Recommended) { 'Ayarlanmadı', '#F0A43A' } else { 'Ayarlanmadı', '#A9B0BA' }
         $label = New-Text $state[0] 13 $state[1] 'SemiBold'
         $label.HorizontalAlignment = 'Right'
         [void]$side.Children.Add($label)
@@ -200,10 +200,10 @@ function Show-SettingsPage {
         $tags = @($(if ($s.Recommended) { 'Önerilen' } else { 'İsteğe bağlı' }))
         if ($s.Admin) { $tags += 'yönetici izni ister' }
         if ($s.Reboot) { $tags += 'yeniden başlatma ister' }
-        $info = New-Text $(if ($problem) { $problem } else { $s.Info }) 13 '#A9B0BA'
+        $info = New-Text $(if ($problem) { $problem } else { $s.Info }) 14 '#C3C9D1'
         $info.Margin = '22,5,0,0'
         [void]$body.Children.Add($info)
-        $tag = New-Text ($tags -join ' · ') 12 '#7F8894'
+        $tag = New-Text ($tags -join ' · ') 13 '#A9B0BA'
         $tag.Margin = '22,5,0,0'
         [void]$body.Children.Add($tag)
         [void]$grid.Children.Add($body)
@@ -213,7 +213,7 @@ function Show-SettingsPage {
 }
 
 function Add-CheckCards($Checks) {
-    $look = @{ Ok = @('Uygun', '#6CCB8B'); Bad = @('Kontrol et', '#F0A43A'); Unknown = @('Belirsiz', '#A9B0BA'); Info = @('Bilgi', '#7FB2E5') }
+    $look = @{ Ok = @('Sorun yok', '#6CCB8B'); Bad = @('Kontrol et', '#F0A43A'); Unknown = @('Belirsiz', '#A9B0BA'); Info = @('Bilgi', '#7FB2E5') }
     foreach ($c in $Checks) {
         $dock = New-Object Windows.Controls.DockPanel
         $label = New-Text $look[$c.State][0] 13 $look[$c.State][1] 'SemiBold'
@@ -222,7 +222,7 @@ function Add-CheckCards($Checks) {
         [void]$dock.Children.Add($label)
         $body = New-Object Windows.Controls.StackPanel
         [void]$body.Children.Add((New-Text $c.Title 15 '#E8EAED' 'SemiBold'))
-        [void]$body.Children.Add((New-Text $c.Detail 13 '#A9B0BA'))
+        [void]$body.Children.Add((New-Text $c.Detail 14 '#C3C9D1'))
         [void]$dock.Children.Add($body)
         [void]$ui.PageContent.Children.Add((New-Card $dock))
     }
@@ -252,17 +252,17 @@ function Show-SystemPage {
 
 function Show-TipsPage {
     $tips = @(
-        @('NVIDIA Reflex: Açık', 'Gecikmeyi azaltmanın en kolay yolu. Video > Gelişmiş bölümünde. AMD kartlarda Anti-Lag seçeneğine bak.')
-        @('Tam ekran', 'Pencereli modlar yerine "Tam ekran" kullan ve oyunda seçilen yenileme hızının monitörünle aynı olduğunu kontrol et.')
-        @('Dikey eşitleme', 'G-Sync / FreeSync kullanmıyorsan kapat. Kullanıyorsan yırtılma ve gecikme tercihine göre kendin dene.')
-        @('Kare sınırı', 'Kare hızı çok dalgalanıyorsa fps_max ile sürekli tutabildiğin bir değere sabitle. Sabit kare süresi, yüksek ama oynak FPS''ten iyidir.')
-        @('Önce arka plan', 'Bellek azsa maçtan önce tarayıcıyı kapat. Çoğu sistemde Windows ayarlarından daha çok fark eder.')
-        @('Tek tek dene', 'Her değişiklikten sonra aynı haritada karşılaştır. Fark görmediğin ayarı geri al.')
+        @{ Title = 'NVIDIA Reflex: Açık'; Text = 'Gecikmeyi azaltmanın en kolay yolu. Video > Gelişmiş bölümünde. AMD kartlarda Anti-Lag seçeneğine bak.' }
+        @{ Title = 'Tam ekran'; Text = 'Pencereli modlar yerine "Tam ekran" kullan ve oyunda seçilen yenileme hızının monitörünle aynı olduğunu kontrol et.' }
+        @{ Title = 'Dikey eşitleme'; Text = 'G-Sync / FreeSync kullanmıyorsan kapat. Kullanıyorsan yırtılma ve gecikme tercihine göre kendin dene.' }
+        @{ Title = 'Kare sınırı'; Text = 'Kare hızı çok dalgalanıyorsa fps_max ile sürekli tutabildiğin bir değere sabitle. Sabit kare süresi, yüksek ama oynak FPS''ten iyidir.' }
+        @{ Title = 'Önce arka plan'; Text = 'Bellek azsa maçtan önce tarayıcıyı kapat. Çoğu sistemde Windows ayarlarından daha çok fark eder.' }
+        @{ Title = 'Tek tek dene'; Text = 'Her değişiklikten sonra aynı haritada karşılaştır. Fark görmediğin ayarı geri al.' }
     )
     foreach ($t in $tips) {
         $p = New-Object Windows.Controls.StackPanel
-        [void]$p.Children.Add((New-Text $t[0] 15 '#E8EAED' 'SemiBold'))
-        [void]$p.Children.Add((New-Text $t[1] 13 '#A9B0BA'))
+        [void]$p.Children.Add((New-Text $t.Title 15 '#E8EAED' 'SemiBold'))
+        [void]$p.Children.Add((New-Text $t.Text 14 '#C3C9D1'))
         [void]$ui.PageContent.Children.Add((New-Card $p))
     }
 }
