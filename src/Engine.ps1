@@ -3,6 +3,10 @@
 $script:BackupDir = Join-Path $env:LOCALAPPDATA 'CS2FaceitOptimizer'
 
 $script:HighPerformance = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+$script:Balanced        = '381b4222-f694-41f0-9685-ff5bb260df2e'
+$script:BestPerformance = 'ded574b5-45a0-4f42-8737-46345c09c238'
+$script:CpuSubgroup     = '54533251-82be-4824-96c1-47b60b740d00'
+$script:CpuMinimum      = '893dee8e-2bef-41e0-89c6-b55d0929964c'
 $script:UsbSubgroup     = '2a737441-1930-4402-8d77-b2bebba308a3'
 $script:UsbSuspend      = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
 
@@ -14,8 +18,8 @@ function Get-OptimizerSettings {
     $cdm = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
     @(
         @{
-            Id = 'power-plan'; Title = 'Yüksek performans güç planı'; Recommended = $true
-            Info = 'İşlemcinin oyun sırasında hız düşürmesini azaltır. Boşta elektrik tüketimi biraz artar. Dizüstünde pil daha çabuk biter.'
+            Id = 'power-plan'; Title = 'Yüksek performanslı güç ayarı'; Recommended = $true
+            Info = 'İşlemcinin oyun sırasında hız düşürmesini azaltır. Windows ayarlarında güç modu "En iyi performans" ise bu zaten ayarlıdır. Dizüstünde pil daha çabuk biter.'
             Targets = @(@{ Kind = 'Plan'; Value = $script:HighPerformance })
         }
         @{
@@ -24,8 +28,8 @@ function Get-OptimizerSettings {
             Targets = @(@{ Kind = 'PowerIndex'; Sub = $script:UsbSubgroup; Setting = $script:UsbSuspend; Value = 0 })
         }
         @{
-            Id = 'game-dvr'; Title = 'Arka plan oyun kaydını kapat'; Recommended = $true
-            Info = 'Xbox Game Bar kaydını kapatır. Game Bar ile klip alıyorsan bunu seçme. NVIDIA ve OBS kayıtları etkilenmez.'
+            Id = 'game-dvr'; Title = 'Game Bar kayıt özelliğini kapat'; Recommended = $true
+            Info = 'Xbox Game Bar''ın ekran kaydını tümüyle kapatır. O an kayıt yapmıyorsan etkisi çok küçüktür. Game Bar ile klip alıyorsan bunu seçme. NVIDIA ve OBS kayıtları etkilenmez.'
             Targets = @(
                 (New-RegTarget 'HKCU\System\GameConfigStore' 'GameDVR_Enabled' 0)
                 (New-RegTarget 'HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0)
@@ -63,7 +67,7 @@ function Get-OptimizerSettings {
         @{
             Id = 'hags'; Title = 'Donanım hızlandırmalı GPU zamanlaması'; Recommended = $false; Admin = $true; Reboot = $true
             Info = 'Sonucu sisteme göre değişir. Açıp CS2''de kare sürelerini karşılaştır; takılma olursa geri al. Ekran kartı desteklemiyorsa etkisi olmaz.'
-            Targets = @((New-RegTarget 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2))
+            Targets = @((New-RegTarget 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 'DWord' (Get-HagsEnabled)))
         }
     )
 }
@@ -99,6 +103,53 @@ function Get-PowerIndex($Scheme, $Sub, $Setting) {
     $found = [regex]::Matches((Invoke-PowerCfg '/query', $Scheme, $Sub, $Setting), '0x[0-9a-fA-F]{8}')
     if ($found.Count -lt 2) { return $null }
     [Convert]::ToInt32($found[$found.Count - 2].Value, 16)
+}
+
+# Windows 11'deki "Güç modu", Dengeli planın üzerine eklenir ve etkin plan adında görünmez.
+# Kopyalanmış planların kimliği farklı olabildiği için adına değil, işlemci alt sınırına bakılır.
+function Test-PerformancePower {
+    $scheme = Get-ActiveScheme
+    if ($scheme -eq $script:HighPerformance) { return $true }
+    if ($scheme -eq $script:Balanced) {
+        $mode = Read-Target @{ Kind = 'Reg'; Path = 'HKLM\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'; Name = 'ActiveOverlayAcPowerScheme' }
+        return ([string]$mode.Value -eq $script:BestPerformance)
+    }
+    try { (Get-PowerIndex $scheme $script:CpuSubgroup $script:CpuMinimum) -eq 100 } catch { $false }
+}
+
+# GPU zamanlamasının gerçek durumu. Kayıt defterinde değer yokken de Windows bunu varsayılan olarak açmış olabilir.
+function Get-HagsEnabled {
+    if (-not ('OptimizerGpu' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class OptimizerGpu {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct OpenAdapter { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public uint Adapter; public uint LuidLow; public int LuidHigh; public uint Source; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct QueryInfo { public uint Adapter; public uint Type; public IntPtr Data; public uint Size; }
+    [DllImport("gdi32.dll")] static extern int D3DKMTOpenAdapterFromGdiDisplayName(ref OpenAdapter o);
+    [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref QueryInfo q);
+    [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint adapter);
+    // Dönüş: -1 okunamadı, aksi halde bit 0 destekleniyor, bit 1 açık.
+    public static int SchedulingCaps() {
+        for (int i = 1; i <= 8; i++) {
+            var o = new OpenAdapter { Name = @"\\.\DISPLAY" + i };
+            if (D3DKMTOpenAdapterFromGdiDisplayName(ref o) != 0) continue;
+            IntPtr data = Marshal.AllocHGlobal(4);
+            try {
+                Marshal.WriteInt32(data, 0);
+                var q = new QueryInfo { Adapter = o.Adapter, Type = 70, Data = data, Size = 4 };
+                if (D3DKMTQueryAdapterInfo(ref q) == 0) return Marshal.ReadInt32(data);
+            } finally { Marshal.FreeHGlobal(data); D3DKMTCloseAdapter(ref o.Adapter); }
+        }
+        return -1;
+    }
+}
+"@
+    }
+    $caps = [OptimizerGpu]::SchedulingCaps()
+    $caps -ge 0 -and ($caps -band 2) -ne 0
 }
 
 # --- Hedef işlemleri -------------------------------------------------------
@@ -162,6 +213,7 @@ function Restore-Target($State) {
 }
 
 function Test-Target($Target) {
+    if ($Target.Kind -eq 'Plan') { return (Test-PerformancePower) }
     $now = Read-Target $Target
     if (-not $now.Existed) { return [bool]$Target.DefaultIsOptimal }
     [string]$now.Value -eq [string]$Target.Value

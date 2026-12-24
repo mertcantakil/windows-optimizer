@@ -70,6 +70,25 @@ try {
     Assert 'Değer türü korundu' ($metin.Value -eq '%TEMP%\x' -and $metin.Type -eq 'ExpandString')
     Assert 'Yedek temizlendi' ((Read-Backup).Count -eq 0)
 
+    # Güç algılama: okuma işlevleri sahte değerlerle değiştirilir, sistem değişmez
+    & {
+        $fake = @{}
+        function Get-ActiveScheme { $fake.Scheme }
+        function Read-Target($x) { @{ Existed = $true; Value = $fake.Mode } }
+        function Get-PowerIndex { $fake.Cpu }
+        $cases = @(
+            @{ Name = 'Dengeli + En iyi performans modu'; Scheme = $Balanced; Mode = $BestPerformance; Cpu = 5; Expected = $true }
+            @{ Name = 'Dengeli + normal mod'; Scheme = $Balanced; Mode = '00000000-0000-0000-0000-000000000000'; Cpu = 5; Expected = $false }
+            @{ Name = 'Yüksek performans planı'; Scheme = $HighPerformance; Mode = ''; Cpu = 100; Expected = $true }
+            @{ Name = 'Kopyalanmış Nihai Performans planı'; Scheme = '11111111-1111-1111-1111-111111111111'; Mode = ''; Cpu = 100; Expected = $true }
+            @{ Name = 'Güç tasarrufu planı'; Scheme = 'a1841308-3541-4fab-bc81-f71556f20b4a'; Mode = ''; Cpu = 5; Expected = $false }
+        )
+        foreach ($c in $cases) {
+            $fake.Scheme = $c.Scheme; $fake.Mode = $c.Mode; $fake.Cpu = $c.Cpu
+            Assert "Güç algılama: $($c.Name)" ((Test-PerformancePower) -eq $c.Expected)
+        }
+    }
+
     # Güç ayarı: etkin olmayan geçici bir plan üzerinde
     $out = Invoke-PowerCfg '/duplicatescheme', '381b4222-f694-41f0-9685-ff5bb260df2e'
     if ($out -match '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') { $tempPlan = $Matches[0].ToLower() }

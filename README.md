@@ -33,9 +33,9 @@ Kaldırmak için önce uygulamada **Tümünü geri al** de, sonra klasörü sil.
 
 | Ayar | Ne yapar | Durum |
 |---|---|---|
-| Yüksek performans güç planı | İşlemcinin oyunda hız düşürmesini azaltır. Tüketim biraz artar. | Önerilen |
+| Yüksek performanslı güç ayarı | İşlemcinin oyunda hız düşürmesini azaltır. Windows güç modu "En iyi performans" ise zaten ayarlı görünür. | Önerilen |
 | USB uyku modunu kapat | Fare, klavye ve kulaklık bağlantılarının uykuya geçmesini engeller. | Önerilen |
-| Arka plan oyun kaydını kapat | Xbox Game Bar kaydını kapatır. Klip alıyorsan seçme. | Önerilen |
+| Game Bar kayıt özelliğini kapat | Xbox Game Bar ekran kaydını tümüyle kapatır. Klip alıyorsan seçme. | Önerilen |
 | Oyun Modu açık | Oyun sırasında Windows Update kesintilerini azaltır. | Önerilen |
 | Fare ivmesini kapat | "İşaretçi hassasiyetini artır" seçeneğini kapatır. | Önerilen |
 | Windows önerilerini kapat | Önerileri ve sessiz uygulama kurulumlarını kapatır. FPS artırmaz. | Önerilen |
